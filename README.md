@@ -742,6 +742,27 @@ vez hay que permitir a RetroStick instalar apps.
 Publicar una versión: subir `versionCode` y `versionName` en `android/app/build.gradle.kts`, añadir su `Release` en
 `News.kt` si hay algo que contar, y
 
+**Firma.** El launcher y «RetroStick Núcleos» (también sus APK `debug`, que son los que se publican) se firman con `retrostick-release.jks`,
+alias `retrostick`, guardado fuera del repositorio (`C:\Users\<usuario>\tools\`). Android solo instala encima una
+actualización firmada con la misma clave: **guarda una copia del `.jks` y su contraseña en Drive** (en privado) y nunca
+los subas a git. La ruta y la contraseña van en `android/local.properties` (fuera de git), junto a `sdk.dir` y al
+cliente OAuth (`retrostick.clientId`, `retrostick.clientSecret`, ver `docs/google-cloud.md`; sin ellos el APK compila
+pero no puede conectar con Drive):
+
+```properties
+retrostick.storeFile=C:/Users/<usuario>/tools/retrostick-release.jks
+retrostick.storePassword=…
+retrostick.keyAlias=retrostick
+retrostick.keyPassword=…
+```
+
+Sirven también las variables `RETROSTICK_STORE_FILE`, `RETROSTICK_STORE_PASSWORD`, `RETROSTICK_KEY_ALIAS` y
+`RETROSTICK_KEY_PASSWORD`.
+
+> **La 1.31.0 cambia de firma** (la clave anterior se perdió): los sticks con una versión anterior tienen que
+> desinstalar el launcher e instalarlo de nuevo **una vez**, y volver a configurarlo. Lo mismo «RetroStick Núcleos»
+> la próxima vez que se publiquen núcleos.
+
 ```sh
 cd android && JAVA_HOME=<JDK 17> ./gradlew assembleDebug
 node stick/publish-stick.mjs --launcher        # GitHub (todos los sticks)
