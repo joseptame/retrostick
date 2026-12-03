@@ -39,8 +39,8 @@ export default defineConfig({
         navigateFallbackDenylist: [/^\/__/],
         runtimeCaching: [
           {
-            // Box art (README 7.5), resized by wsrv.nl or straight from libretro: CacheFirst, 60 days
-            urlPattern: /^https:\/\/(wsrv\.nl\/|thumbnails\.libretro\.com\/|raw\.githubusercontent\.com\/libretro-thumbnails\/)/,
+            // Box art (README 7.5), resized by wsrv.nl or straight from libretro or its repository: CacheFirst, 60 days
+            urlPattern: /^https:\/\/(wsrv\.nl\/|thumbnails\.libretro\.com\/|raw(cdn\.githack|\.githubusercontent)\.com\/libretro-thumbnails\/)/,
             handler: 'CacheFirst',
             options: {
               cacheName: 'covers',
