@@ -12,7 +12,7 @@
  * in hours with one decimal; null when a time is missing; a game with no time at all is left out.
  */
 import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
-import { looseKey, bestVariants } from '../src/lib/names.ts'
+import { looseKey, bestVariants, displayTitle } from '../src/lib/names.ts'
 import { ES_TITLES } from '../src/lib/psx-es.ts'
 
 const CACHE = 'scripts/.hltb/hltb_filtered.csv'
@@ -36,12 +36,31 @@ const CONSOLES: Record<string, string[]> = {
  * (SNES «Final Fantasy II»/«III» are IV/VI) and Pokémon Red/Blue, which HLTB keeps as one game.
  */
 const EQUIV: Record<string, Record<string, string>> = {
-  snes: { finalfantasyii: 'finalfantasyiv', finalfantasyiii: 'finalfantasyvi' },
+  snes: {
+    finalfantasyii: 'finalfantasyiv', finalfantasyiii: 'finalfantasyvi', choplifteriiirescuesurvive: 'choplifteriii',
+    simcity2000theultimatecitysimulator: 'simcity2000', flashbackthequestforidentity: 'flashback',
+  },
+  psx: {
+    ctrcrashteamracing: 'crashteamracing', driveryouarethewheelman: 'driver', warhawktheredmercurymissions: 'warhawk',
+    gekidourbanfighters: 'gekido', jetmoto2championshipedition: 'jetmoto2',
+  },
   gb: {
     pokemonredversion: 'pokemonredandblue', pokemonblueversion: 'pokemonredandblue',
     pokemonred: 'pokemonredandblue', pokemonblue: 'pokemonredandblue',
   },
 }
+
+/**
+ * The same title written two ways: roman or arabic numbers («Streets of Rage II» / «2»), «&» / «and», and the
+ * brand one of the two puts in front («Disney's Aladdin», «Sid Meier's Civilization II»).
+ */
+const ROMAN: Record<string, string> = { ii: '2', iii: '3', iv: '4', v: '5', vi: '6', vii: '7', viii: '8', ix: '9', x: '10' }
+const normal = (name: string): string =>
+  displayTitle(name).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/&/g, ' and ')
+    .replace(/\b(walt disney's|disney's|disney-pixar|disney presents|disney|tom clancy's|marvel's|sid meier's|dreamworks)\b/g, ' ')
+    .replace(/\bthe\b|\bversus\b/g, (w) => (w === 'versus' ? 'vs' : ' '))
+    .split(/[^a-z0-9]+/).map((w) => ROMAN[w] ?? w).join('')
 
 /** Shortest key allowed for a partial (suffix/prefix) match, so short names don't match by accident. */
 const MIN_PARTIAL = 10
@@ -86,7 +105,8 @@ const idx = (n: string) => header.indexOf(n)
 
 // One index per console: its platforms' games, by loose key.
 const byConsole = new Map<string, Map<string, Times>>()
-for (const c of Object.keys(CONSOLES)) byConsole.set(c, new Map())
+const byNormal = new Map<string, Map<string, Times>>()
+for (const c of Object.keys(CONSOLES)) { byConsole.set(c, new Map()); byNormal.set(c, new Map()) }
 for (let r = 1; r < rows.length; r++) {
   const row = rows[r]
   if (row[idx('type')] !== 'game') continue
@@ -97,7 +117,9 @@ for (let r = 1; r < rows.length; r++) {
   const key = looseKey(name)
   if (!key) continue
   for (const [c, ps] of Object.entries(CONSOLES)) {
-    if (ps.some((p) => plats.includes(p)) && !byConsole.get(c)!.has(key)) byConsole.get(c)!.set(key, times)
+    if (!ps.some((p) => plats.includes(p))) continue
+    if (!byConsole.get(c)!.has(key)) byConsole.get(c)!.set(key, times)
+    if (!byNormal.get(c)!.has(normal(name))) byNormal.get(c)!.set(normal(name), times)
   }
 }
 
@@ -117,6 +139,11 @@ function makeLookup(c: string): (name: string) => Times | null {
     for (const v of [key.replace(/version$/, ''), key.replace(/edicion(es)?$/, '')]) {
       if (v !== key && idx.has(v)) return hit(v)
     }
+    // A «starring» tail HLTB leaves out: «Tomb Raider II - Starring Lara Croft» is its «Tomb Raider II».
+    const plain = looseKey(name.replace(/\s*-?\s+(starring|featuring)\s[^(]*/i, ' '))
+    if (plain && plain !== key && idx.has(plain)) return hit(plain)
+    const same = byNormal.get(c)!.get(normal(name))
+    if (same) return same
     // Otherwise a key that ends with the other ("007 - Everything or Nothing" ↔ "James Bond 007: Everything or Nothing").
     if (key.length >= MIN_PARTIAL) {
       let best: string | null = null

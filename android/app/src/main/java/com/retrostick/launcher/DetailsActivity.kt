@@ -377,57 +377,38 @@ class DetailsActivity : Activity() {
     }
 
     /**
-     * «Duración aproximada» (HowLongToBeat), under the progress tiles; nothing when there's no data. With a
-     * Historia time it shows how far the player is: a bar «Vas por el 42 % de la historia · te quedan 13 h»,
-     * or «Ya has jugado más de lo que suele durar» once past it. With «Lo he terminado», no bar.
+     * The duration card (HowLongToBeat), under the progress tiles; nothing when there's no data. A ruler marks the
+     * three times and fills up to what has been played. The title says «Quedan aprox. 13 horas» of the Historia
+     * time, or that it has been passed; not started, finished or without that time, «Duración aproximada».
      */
     private fun durationCard(): View? {
         val d = Times.of(this, game) ?: return null
         if (!d.any) return null
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(11), dp(6), dp(11), dp(7))
-            background = round(Color.parseColor("#0DFFFFFF"), 8)
-        }
-        val head = LinearLayout(this)
-        head.addView(text(8f, R.color.text_3).apply { text = "DURACIÓN APROXIMADA"; letterSpacing = 0.14f; typeface = font(R.font.inter_semibold) })
-        d.historia?.let {
-            head.addView(text(15f, R.color.text).apply { text = Times.hours(it); typeface = font(R.font.inter_bold) },
-                LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(9) })
-        }
-        card.addView(head)
+        val playedH = if (game.finished == null) game.runtimeSeconds / 3600.0 else 0.0
         val historia = d.historia
-        if (historia != null && game.finished == null && game.runtimeSeconds > 0) {
-            val playedH = game.runtimeSeconds / 3600.0
-            if (playedH < historia) {
-                val pct = ((playedH / historia) * 100).toInt().coerceIn(1, 99)
-                val left = historia - playedH
-                // From 10 h on, whole hours («te quedan 13 h»); below that the decimal still says something
-                val leftText = when {
-                    left < 1 -> "menos de 1 h"
-                    left < 10 -> Times.hours(left)
-                    else -> "${Math.round(left)} h"
-                }
-                val bar = FrameLayout(this).apply { background = round(Color.parseColor("#1FFFFFFF"), 2) }
-                bar.addView(View(this).apply { background = round(getColor(R.color.brand_accent), 2) }, FrameLayout.LayoutParams(0, -1))
-                bar.post { bar.getChildAt(0).layoutParams = (bar.getChildAt(0).layoutParams as FrameLayout.LayoutParams).apply { width = maxOf(dp(3), bar.width * pct / 100) }; bar.requestLayout() }
-                card.addView(bar, LinearLayout.LayoutParams(-1, dp(3)).apply { topMargin = dp(6) })
-                card.addView(text(9f, R.color.text_2).apply { text = "Vas por el $pct % de la historia · te quedan $leftText" },
-                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(5) })
-            } else {
-                card.addView(text(9f, R.color.text_2).apply { text = "Ya has jugado más de lo que suele durar" },
-                    LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(5) })
-            }
+        val title = when {
+            historia == null || playedH <= 0 -> "Duración aproximada"
+            playedH >= historia -> "Ya has jugado más de lo que suele durar"
+            else -> Times.left(historia - playedH)
         }
-        val extraLine = listOfNotNull(
-            d.extras?.let { "Con extras: ${Times.hours(it)}" },
-            d.completo?.let { "Al 100 %: ${Times.hours(it)}" },
-        ).joinToString("  ·  ")
-        if (extraLine.isNotEmpty()) card.addView(text(9f, R.color.text_2).apply { text = extraLine },
-            LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
-        card.addView(text(8f, R.color.text_3).apply { text = "Tiempos aproximados, según los jugadores de HowLongToBeat." },
-            LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
-        return card
+        val head = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(text(12.5f, R.color.text).apply { text = title; typeface = font(R.font.inter_bold); maxLines = 1 },
+                LinearLayout.LayoutParams(0, -2, 1f))
+            addView(text(8f, R.color.text_3).apply { text = "Según los jugadores de HowLongToBeat" })
+        }
+        val marks = listOfNotNull(
+            historia?.let { it to "Historia" },
+            d.extras?.let { it to "Con extras" },
+            d.completo?.let { it to "Al 100 %" },
+        ).sortedBy { it.first }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(11), dp(7), dp(11), dp(7))
+            background = round(Color.parseColor("#0DFFFFFF"), 8)
+            addView(head)
+            addView(DurationRuler(this@DetailsActivity, marks, playedH), LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(5) })
+        }
     }
 
     private fun saveRow(name: String, what: String, date: String, backedUp: Boolean) = LinearLayout(this).apply {

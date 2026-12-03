@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react'
 import { Icon } from './icons'
 import type { ConsoleId } from '../lib/consoles'
 import { coverFor } from '../lib/romdb'
-import { unproxiedCover } from '../lib/names'
+import { linkedThumb, probeLibretro, thumbSources } from '../lib/thumbs'
 
 const GRADIENTS = [
   ['#0f9b6e', '#022c22'], ['#16a34a', '#14532d'], ['#f97316', '#7c2d12'], ['#eab308', '#713f12'],
@@ -13,6 +13,30 @@ function hash(s: string) {
   let h = 0
   for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0
   return Math.abs(h)
+}
+
+probeLibretro()
+
+/** A picture's address, moving to the next source each time one fails (thumbs.ts). */
+export function useThumb(url: string | null): { src: string | null; failed: boolean; onError: () => void } {
+  const [state, setState] = useState<{ url: string | null; list: string[]; at: number; linked: boolean }>({ url: null, list: [], at: 0, linked: false })
+  // Worked out while rendering, so a new url never shows the previous one's picture
+  const now = state.url === url ? state : { url, list: url ? thumbSources(url) : [], at: 0, linked: false }
+  if (now !== state) setState(now)
+  const onError = () => {
+    if (now.at + 1 < now.list.length || now.linked || !url) return setState({ ...now, at: now.at + 1 })
+    // All failed: it may be a symlink in the repository
+    void linkedThumb(url)
+      .catch(() => null)
+      .then((target) => setState((s) => (s.url !== url ? s : target ? { url, list: thumbSources(target), at: 0, linked: true } : { ...s, at: s.list.length })))
+  }
+  return { src: now.list[now.at] ?? null, failed: !!url && now.at >= now.list.length, onError }
+}
+
+/** An <img> that tries every source of its picture. */
+export function Thumb({ src, ...rest }: { src: string } & Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'onError'>) {
+  const thumb = useThumb(src)
+  return thumb.src ? <img {...rest} src={thumb.src} onError={thumb.onError} /> : null
 }
 
 /** URL of the box art for a game (null while loading or when there is none). */
@@ -36,14 +60,11 @@ export function useCoverUrl(
       alive = false
     }
   }, [console, name])
-  // The resizing CDN failed: try the original image before giving up.
-  const fail = (f: boolean) => {
-    const direct = f && url ? unproxiedCover(url) : null
-    if (direct) setUrl(direct)
-    else setFailed(f)
-  }
+  const thumb = useThumb(url)
+  // This source failed: the next one, before giving up.
+  const fail = (f: boolean) => (f ? thumb.onError() : setFailed(false))
   /** `resolved`: the lookup finished (url found, none, or error). */
-  return { url, resolved, failed, setFailed: fail }
+  return { url: thumb.src, resolved, failed: failed || thumb.failed, setFailed: fail }
 }
 
 /**

@@ -18,7 +18,7 @@ export function Ficha({ game, state, onBack }: { game: Game; state: AppState; on
   /** Press score from the prebuilt data (Wikipedia / IGDB critics), same as the cards */
   const [press, setPress] = useState<number | null>(null)
   const [expanded, setExpanded] = useState(false)
-  const { url } = useCoverUrl(game.console, game.name)
+  const { url, setFailed } = useCoverUrl(game.console, game.name)
   const saves = state.library ? savesFor(game, state.library.saves) : []
   const console = consoleById(game.console)
 
@@ -88,7 +88,7 @@ export function Ficha({ game, state, onBack }: { game: Game; state: AppState; on
   return (
     <main className="screen detail">
       <div className="detail-hero" aria-hidden>
-        {url ? <img src={url} alt="" /> : <div style={{ background: coverGradient(game.title) }} />}
+        {url ? <img src={url} alt="" onError={() => setFailed(true)} /> : <div style={{ background: coverGradient(game.title) }} />}
       </div>
 
       <button className="round-btn detail-back" onClick={onBack} aria-label="Volver">
@@ -97,7 +97,7 @@ export function Ficha({ game, state, onBack }: { game: Game; state: AppState; on
 
       <div className="detail-head">
         <div className="detail-cover" style={url ? undefined : { background: coverGradient(game.title) }}>
-          {url ? <img src={url} alt="" onLoad={(e) => fitWideArt(e.currentTarget)} /> : <span>{game.title.replace(/^The /, '').charAt(0)}</span>}
+          {url ? <img src={url} alt="" onLoad={(e) => fitWideArt(e.currentTarget)} onError={() => setFailed(true)} /> : <span>{game.title.replace(/^The /, '').charAt(0)}</span>}
         </div>
         <div className="detail-title">
           <h1>{game.title}</h1>

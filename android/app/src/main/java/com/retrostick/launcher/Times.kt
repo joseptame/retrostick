@@ -107,10 +107,16 @@ object Times {
         return if (d.any) d else null
     }
 
-    /** «7 h» / «1,8 h», Spanish decimal, never «unas 7 h». */
-    fun hours(h: Double): String {
-        // Rounded to tenths before looking for a decimal: 12.98 is «13 h», not «13,0 h»
-        val tenths = Math.round(h * 10)
-        return if (tenths % 10 == 0L) "${tenths / 10} h" else "${tenths / 10},${tenths % 10} h"
+    /** «8 h»: whole hours, no decimals; «menos de 1 h» under one. Never «unas 8 h». */
+    fun hours(h: Double): String = if (h < 1) "menos de 1 h" else "${whole(h)} h"
+
+    /** «Quedan aprox. 13 horas»: what is left of a time, said as the estimate it is. */
+    fun left(h: Double): String = when {
+        h < 1 -> "Queda menos de 1 hora"
+        whole(h) == 1L -> "Queda aprox. 1 hora"
+        else -> "Quedan aprox. ${whole(h)} horas"
     }
+
+    /** The hours as shown, which is also what the «Duración» filter compares: a game saying «5 h» is a short one. */
+    fun whole(h: Double): Long = Math.round(h)
 }

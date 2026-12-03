@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build-db": "node --experimental-strip-types scripts/build-db.ts",
-    "build-igdb": "node --experimental-strip-types scripts/build-igdb.ts"
+    "build-igdb": "node --experimental-strip-types scripts/build-igdb.ts",
+    "build-snaps": "node --experimental-strip-types scripts/build-snaps.ts"
   },
   "dependencies": {
     "jsqr": "^1.4.0",

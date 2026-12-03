@@ -24,11 +24,11 @@ object Fichas {
          * Only "IGDB doesn't know it" is asked again; a ficha found is kept for good (retro games don't change),
          * unless it was kept by an older format ([outdated]: asked once more, the old one shows meanwhile).
          */
-        val stale get() = outdated || (info == null && System.currentTimeMillis() - at > RETRY_NONE_MS)
+        val stale get() = outdated || ((info == null || info.screenshots.isEmpty() && info.trailerId == null) && System.currentTimeMillis() - at > RETRY_NONE_MS)
     }
 
-    /** v3: a port's year and captures are its own console's (api/igdb.ts), not the original's (Impossible Mission). */
-    private const val VERSION = 3
+    /** v4: IGDB's cover too. v3: a port's year and captures are its own console's (api/igdb.ts), not the original's (Impossible Mission). */
+    private const val VERSION = 4
 
     private const val RETRY_NONE_MS = 24L * 60 * 60 * 1000
 
@@ -148,6 +148,7 @@ object Fichas {
             put("genres", JSONArray(i.genres))
             put("year", i.year ?: JSONObject.NULL)
             put("players", i.players ?: JSONObject.NULL)
+            put("coverUrl", i.coverUrl ?: JSONObject.NULL)
         }
     }
 
@@ -164,6 +165,7 @@ object Fichas {
                 genres = list("genres"),
                 year = if (j.isNull("year")) null else j.optInt("year").takeIf { it > 0 },
                 players = if (j.isNull("players")) null else j.optInt("players").takeIf { it > 0 },
+                coverUrl = str("coverUrl"),
             ),
             at,
             outdated = j.optInt("v") < VERSION,

@@ -7,6 +7,7 @@
  */
 export const config = { runtime: 'edge' }
 
+import { configureData, fetchData } from '../src/lib/data.js'
 import { genreEs } from '../src/lib/genres.js'
 
 declare const process: { env: Record<string, string | undefined> }
@@ -205,26 +206,33 @@ async function libretroNames(system: string, folder: string): Promise<string[]> 
  * port, IGDB's screenshots are the original's (Impossible Mission on Master System showed the C64 one).
  * Europe first, betas / prototypes last; resized by wsrv.nl like the box art.
  */
-async function consoleShots(console: string, title: string): Promise<string[]> {
+async function consoleShots(console: string, title: string): Promise<{ shots: string[]; fromRepo: boolean }> {
   const system = LIBRETRO[console]
-  if (!system) return []
+  if (!system) return { shots: [], fromRepo: false }
   const loose = (s: string) => s.toLowerCase().normalize('NFD').replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9]/g, '')
   const want = loose(title.replace(/^(.*), (The|A|An)(?=\W|$)/i, '$2 $1'))
   const rank = (n: string) =>
     (/\((Beta|Proto|Demo|Sample)/i.test(n) ? 10 : 0) + (/Europe/.test(n) ? 0 : /USA/.test(n) ? 1 : 2)
-  const url = (folder: string, name: string) => {
-    const direct = `https://thumbnails.libretro.com/${encodeURIComponent(system)}/${folder}/${encodeURIComponent(name)}.png`
-    return `https://wsrv.nl/?url=${encodeURIComponent(direct)}&w=640&output=webp&q=82`
-  }
-  const out: string[] = []
+  const url = (base: string, folder: string, name: string) =>
+    `https://wsrv.nl/?url=${encodeURIComponent(`${base}/${folder}/${encodeURIComponent(name)}.png`)}&w=640&output=webp&q=82`
+  const shots: string[] = []
+  let fromRepo = false
   for (const folder of ['Named_Titles', 'Named_Snaps']) {
-    const names = (await libretroNames(system, folder).catch(() => [])).filter(
+    // Their server lists its folders; when it can't, the names kept with the webapp and the files on GitHub
+    let all = await libretroNames(system, folder).catch(() => [])
+    let base = `https://thumbnails.libretro.com/${encodeURIComponent(system)}`
+    if (!all.length) {
+      fromRepo = true
+      all = (await fetchData<Record<string, string[]>>(`db/snaps-${console}.json`).catch(() => null))?.[folder] ?? []
+      base = `https://raw.githubusercontent.com/libretro-thumbnails/${system.replace(/ /g, '_')}/master`
+    }
+    const names = all.filter(
       (n) => loose(n.replace(/^(.*), (The|A|An)(?=\W|$)/i, '$2 $1')) === want,
     )
     names.sort((a, b) => rank(a) - rank(b))
-    if (names[0]) out.push(url(folder, names[0]))
+    if (names[0]) shots.push(url(base, folder, names[0]))
   }
-  return out
+  return { shots, fromRepo }
 }
 
 /** IGDB platform ids per console (as in scripts/build-igdb.ts); GBC sets also hold Game Boy games. */
@@ -235,16 +243,19 @@ export default async function handler(request: Request): Promise<Response> {
   const secret = process.env.IGDB_CLIENT_SECRET
   if (!id || !secret) return json({ error: 'IGDB no está configurado (faltan IGDB_CLIENT_ID / IGDB_CLIENT_SECRET).' }, 503)
 
-  const params = new URL(request.url).searchParams
+  const { searchParams: params, origin } = new URL(request.url)
+  // The data files sit behind the login too: fetched from this deployment with the caller's key.
+  configureData(origin, { cookie: request.headers.get('cookie') ?? '', 'x-stick-token': request.headers.get('x-stick-token') ?? '' })
   const title = params.get('title')
   if (!title) return json({ error: 'Falta el parámetro title.' }, 400)
   // The game of that console ("Super Mario World" on SNES, not its GBA remake); any platform if none matches.
   const platforms = PLATFORMS[params.get('console') ?? '']
 
+  const loose = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
   try {
     const access = await accessToken(id, secret)
-    const query = async (where: string) => {
-      const body = `search "${title.replace(/"/g, '')}"; fields name,summary,storyline,cover.image_id,genres.name,game_modes,multiplayer_modes.offlinemax,multiplayer_modes.offlinecoopmax,platforms.name,first_release_date,release_dates.platform,release_dates.date,rating,videos.video_id,screenshots.image_id,version_parent,total_rating_count;${where} limit 15;`
+    const query = async (t: string, where: string) => {
+      const body = `search "${t.replace(/"/g, '')}"; fields name,summary,storyline,cover.image_id,genres.name,game_modes,multiplayer_modes.offlinemax,multiplayer_modes.offlinecoopmax,platforms.name,first_release_date,release_dates.platform,release_dates.date,rating,videos.video_id,screenshots.image_id,version_parent,total_rating_count;${where} limit 15;`
       const res = await fetch(`${API}/games`, {
         method: 'POST',
         headers: { 'Client-ID': id, Authorization: `Bearer ${access}`, Accept: 'application/json' },
@@ -256,14 +267,23 @@ export default async function handler(request: Request): Promise<Response> {
         release_dates?: { platform?: number; date?: number }[]
       }[]
     }
-    let games = platforms ? await query(` where platforms = (${platforms.join(',')});`) : []
-    if (!games.length) games = await query('')
+    const search = async (t: string) => {
+      const own = platforms ? await query(t, ` where platforms = (${platforms.join(',')});`) : []
+      return own.length ? own : query(t, '')
+    }
+    let games = await search(title)
+    // IGDB keeps «Tomb Raider II - Starring Lara Croft» as plain «Tomb Raider II»
+    const plain = title.replace(/\s*-?\s+(starring|featuring)\s.*$/i, '')
+    const wanted = [title, plain]
+    if (plain !== title && !games.some((g) => g.name && wanted.some((w) => loose(g.name!) === loose(w)))) {
+      const more = await search(plain)
+      if (more.length) games = more
+    }
     if (!games.length) return json({ found: false })
     // Search order is by relevance. Among the exact titles (ignoring case and punctuation), the original game
     // rather than one of its versions (Japan-only edition, re-releases…), then the one most people rated.
-    const loose = (s: string) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
     const exact = games
-      .filter((g) => g.name && loose(g.name) === loose(title))
+      .filter((g) => g.name && wanted.some((w) => loose(g.name!) === loose(w)))
       .sort((a, b) => Number(!!a.version_parent) - Number(!!b.version_parent) || (b.total_rating_count ?? 0) - (a.total_rating_count ?? 0))
     const chosen = exact[0] ?? games[0]
     let mapped = mapGame(chosen)
@@ -273,13 +293,17 @@ export default async function handler(request: Request): Promise<Response> {
     const dates = (chosen.release_dates ?? []).filter((r) => r.date && platforms?.includes(r.platform ?? -1)).map((r) => r.date!)
     const here = dates.length ? Math.min(...dates) : null
     const isPort = here != null && chosen.first_release_date != null && here - chosen.first_release_date > 180 * 86400
+    // Without libretro's server the answer may be poorer: kept a day, not a month
+    let provisional = false
+    if (isPort) mapped = { ...mapped, year: new Date(here! * 1000).getUTCFullYear() }
     if (isPort || !mapped.screenshots.length) {
-      const shots = await consoleShots(console, title).catch(() => [])
-      if (isPort) mapped = { ...mapped, year: new Date(here! * 1000).getUTCFullYear(), trailerId: null, screenshots: shots }
-      else if (shots.length) mapped = { ...mapped, screenshots: shots }
+      const { shots, fromRepo } = await consoleShots(console, title).catch(() => ({ shots: [], fromRepo: true }))
+      provisional = fromRepo
+      // A port without captures of its own keeps IGDB's, trailer included: the original's beat an empty ficha
+      if (shots.length) mapped = { ...mapped, screenshots: shots, trailerId: isPort ? null : mapped.trailerId }
     }
     const game = await spanishDescription(mapped, params.get('console'))
-    return json(game, 200, wikiFailed ? 1 : 30)
+    return json(game, 200, wikiFailed || provisional ? 1 : 30)
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 500)
   }

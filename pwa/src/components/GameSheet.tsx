@@ -22,7 +22,7 @@ function translatedTitles(consoleId: string): Promise<Set<string>> {
 }
 
 const titleKey = (name: string) => displayTitle(name).normalize('NFD').toLowerCase().replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '')
-import { Banner, Cover, fitWideArt, useCoverUrl } from './ui'
+import { Banner, Cover, fitWideArt, useCoverUrl, Thumb } from './ui'
 
 const EXIT_MS = 280
 /** Drag distance (px) past which releasing the sheet closes it. */
@@ -165,7 +165,7 @@ export function GameSheet(p: Props) {
         onTouchCancel={onTouchEnd}
       >
         <div className="gs-hero">
-          {heroImg && <img className="gs-hero-bg" src={heroImg} alt="" />}
+          {heroImg && <Thumb className="gs-hero-bg" src={heroImg} alt="" />}
           <div className="gs-hero-fade" />
           <div className="gs-handle" aria-hidden />
           <button className="gs-close" onClick={close} aria-label="Cerrar">
@@ -294,7 +294,7 @@ export function GameSheet(p: Props) {
                   <div className="gs-shots">
                     {d.screenshots.map((s, i) => (
                       <button key={s} onClick={() => setShot(i)} aria-label={`Captura ${i + 1}`}>
-                        <img src={s} alt="" loading="lazy" />
+                        <Thumb src={s} alt="" loading="lazy" />
                       </button>
                     ))}
                   </div>
@@ -379,7 +379,7 @@ function Lightbox({
         if (Math.abs(dx) > 50) go(dx < 0 ? 1 : -1)
       }}
     >
-      <img key={index} src={images[index]} alt="" onClick={(e) => e.stopPropagation()} />
+      <Thumb key={index} src={images[index]} alt="" onClick={(e) => e.stopPropagation()} />
       {images.length > 1 && (
         <div className="gs-dots" onClick={(e) => e.stopPropagation()}>
           {images.map((s, i) => (

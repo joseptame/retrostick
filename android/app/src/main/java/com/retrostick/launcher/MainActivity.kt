@@ -95,7 +95,7 @@ class MainActivity : Activity() {
     private val mediaThumbs = mutableListOf<ImageView>()
     /** Covers view: -1 = the shelf has the focus; otherwise the trailer / screenshot with the focus (▲ from the shelf) */
     private var mediaFocus = -1
-    private var mediaUrls = listOf<String>()
+    @Volatile private var mediaUrls = listOf<String>()
     private var mediaTrailer = false
     private var fichaPending: String? = null
     private val homePrefs by lazy { getSharedPreferences("home", MODE_PRIVATE) }
@@ -128,7 +128,9 @@ class MainActivity : Activity() {
     private var zone = Zone.TABS
     private var initialTabChosen = false
     private var hasStorage = false
-    private var heroKey: String? = null
+    @Volatile private var heroKey: String? = null
+    /** Goes up each time the shelf is rebuilt: covers asked for an earlier one are dropped. */
+    @Volatile private var shelfBuild = 0
     private lateinit var splash: View
     private var splashBarDone = false
     private var libraryLoaded = false
@@ -831,9 +833,11 @@ class MainActivity : Activity() {
     // ---- Shelf ----
 
     private fun buildShelf() {
+        val build = ++shelfBuild
         coverRow.removeAllViews()
         coverViews.clear()
         if (settingsTab) return
+        preloadNeighbours(build)
         val list = consoleGames
         val playing = list.filter { it.lastPlayed > 0 }.maxByOrNull { it.lastPlayed }
         list.forEach { game ->
@@ -849,7 +853,7 @@ class MainActivity : Activity() {
             v.findViewById<View>(R.id.coverBadge).visibility = if (game == playing) View.VISIBLE else View.GONE
             val image = v.findViewById<ImageView>(R.id.coverImage)
             image.tag = game.key
-            covers.load(game, dp(98)) { bitmap -> if (image.tag == game.key) image.setImageBitmap(bitmap ?: logoCover(this, game.console, dp(98))) }
+            covers.load(game, dp(98), wanted = { build == shelfBuild }) { bitmap -> if (image.tag == game.key) image.setImageBitmap(bitmap ?: logoCover(this, game.console, dp(98))) }
             coverRow.addView(v)
             coverViews += v
         }
@@ -870,6 +874,18 @@ class MainActivity : Activity() {
         buildDriveRow()
     }
 
+    /** The covers of the tabs on each side, those first seen there, into memory: L1 / R1 show them at once. */
+    private fun preloadNeighbours(build: Int) {
+        val n = homeTabs.size
+        if (n < 2) return
+        listOf((tab + 1) % n, (tab + n - 1) % n).distinct().forEach { i ->
+            val list = games[homeTabs[i].id].orEmpty()
+            val sel = selected[i].coerceIn(0, maxOf(0, list.size - 1))
+            covers.preload(listOfNotNull(list.getOrNull(sel)), dp(200)) { build == shelfBuild }
+            covers.preload(list.drop(maxOf(0, sel - 6)).take(8), dp(98)) { build == shelfBuild }
+        }
+    }
+
     /** Second row: games in the Drive collection that aren't on the stick (✕ opens their ficha). */
     private fun buildDriveRow() {
         driveCovers.removeAllViews()
@@ -881,6 +897,7 @@ class MainActivity : Activity() {
         driveTitle.visibility = show
         driveScroll.visibility = show
         if (!settingsTab) driveTitle.text = getString(R.string.shelf_title_drive, tabConsole.name)
+        val build = shelfBuild
         driveItems.forEach { item ->
             val v = layoutInflater.inflate(R.layout.item_cover, driveCovers, false)
             val probe = item.probe()
@@ -891,7 +908,7 @@ class MainActivity : Activity() {
             val image = v.findViewById<ImageView>(R.id.coverImage)
             image.tag = item.key
             image.alpha = 0.6f
-            covers.load(probe, dp(98)) { bitmap -> if (image.tag == item.key) image.setImageBitmap(bitmap ?: logoCover(this, item.console, dp(98))) }
+            covers.load(probe, dp(98), wanted = { build == shelfBuild }) { bitmap -> if (image.tag == item.key) image.setImageBitmap(bitmap ?: logoCover(this, item.console, dp(98))) }
             driveBadges[item.key] = v.findViewById<TextView>(R.id.coverBadge).apply { visibility = View.VISIBLE }
             driveCovers.addView(v)
             driveViews += v
@@ -1010,7 +1027,7 @@ class MainActivity : Activity() {
             heroFallback.text = game.title
             heroImage.setImageDrawable(null)
             heroImage.tag = game.key
-            covers.load(game, dp(200)) { bitmap ->
+            covers.load(game, dp(200), wanted = { heroKey == game.key }, first = true) { bitmap ->
                 if (heroImage.tag != game.key) return@load
                 val b = bitmap ?: logoCover(this, game.console, dp(200))
                 heroImage.setImageBitmap(b)
@@ -1057,10 +1074,14 @@ class MainActivity : Activity() {
         (listOf(mediaBig) + mediaThumbs).forEachIndexed { i, v ->
             val url = urls.getOrNull(i)
             v.visibility = if (url == null) View.INVISIBLE else View.VISIBLE
+            // A hidden one forgets what it had: that load may have been dropped
+            if (url == null) v.tag = null
             if (url != null && v.tag != url) {
                 v.tag = url
                 v.setImageDrawable(null)
-                covers.loadUrl(url, if (i == 0) dp(240) else dp(76)) { b -> if (v.tag == url) v.setImageBitmap(b) }
+                covers.loadUrl(url, if (i == 0) dp(240) else dp(76), wanted = { url in mediaUrls }, first = true) { b ->
+                    if (v.tag == url) { v.setImageBitmap(b); if (b == null) v.tag = null } // failed: asked again next time
+                }
             }
             val focus = i == mediaFocus && zone == Zone.CONTENT
             val play = if (i == 0 && mediaTrailer) getDrawable(R.drawable.ic_shop_play_badge) else null
@@ -1074,7 +1095,7 @@ class MainActivity : Activity() {
         else if (coversBackdrop.tag != shot) {
             coversBackdrop.tag = shot
             coversBackdrop.setImageDrawable(null)
-            covers.loadUrl(shot, dp(480)) { b -> if (coversBackdrop.tag == shot) { coversBackdrop.setImageBitmap(b); renderBackdrop() } }
+            covers.loadUrl(shot, dp(480), wanted = { shot in mediaUrls }) { b -> if (coversBackdrop.tag == shot) { coversBackdrop.setImageBitmap(b); renderBackdrop() } }
         }
     }
 

@@ -92,7 +92,9 @@ class ShopActivity : Activity() {
     private lateinit var viewerCount: TextView
     private val fichaButtons = mutableListOf<TextView>()
     private val fichaShotViews = mutableListOf<ImageView>()
-    private var ficha: ShopGame? = null
+    @Volatile private var ficha: ShopGame? = null
+    /** The games of the page shown and the next row (read by the cover loader's threads) */
+    @Volatile private var onScreen: Set<ShopGame> = emptySet()
     private var fichaIgdb: IgdbInfo? = null
     /** 0 = buttons row, 1 = screenshots row */
     private var fichaRow = 0
@@ -474,11 +476,21 @@ class ShopActivity : Activity() {
         }
         // Two lines: Spanish genres are longer ("Plataformas", "Estrategia por turnos")
         val meta = text(8.5f, R.color.text_3).apply { maxLines = 2; ellipsize = TextUtils.TruncateAt.END }
+        /** The Historia time (HowLongToBeat), on the cover's bottom right corner */
+        val hours = text(8.5f, R.color.text).apply {
+            typeface = resources.getFont(R.font.inter_bold)
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(4), dp(1), dp(5), dp(1))
+            background = round(Color.parseColor("#E60D0B1F"), 6)
+            setCompoundDrawablesRelative(getDrawable(R.drawable.ic_time)!!.mutate().apply { setBounds(0, 0, dp(8), dp(8)); setTint(getColor(R.color.brand_accent)) }, null, null, null)
+            compoundDrawablePadding = dp(3)
+        }
         val frame = FrameLayout(this@ShopActivity).apply {
             addView(cover, FrameLayout.LayoutParams(-1, -1))
             addView(rating, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END).apply { setMargins(0, dp(4), dp(4), 0) })
             addView(badge, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { setMargins(dp(4), 0, 0, dp(4)) })
             addView(bar, FrameLayout.LayoutParams(0, dp(3), Gravity.BOTTOM))
+            addView(hours, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, dp(4), dp(4)) })
         }
         val view = LinearLayout(this@ShopActivity).apply {
             orientation = LinearLayout.VERTICAL
@@ -584,10 +596,10 @@ class ShopActivity : Activity() {
         var list = if (genre != null) all.filter { genre in it.genres } else all
         if (twoPlayers) list = list.filter { it.players >= 2 }
         if (duration != 0) list = list.filter { g ->
-            val h = durationOf(g)?.historia ?: return@filter false
+            val h = Times.whole(durationOf(g)?.historia ?: return@filter false)
             when (duration) {
                 1 -> h <= 5
-                2 -> h > 5 && h <= 15
+                2 -> h in 6..15
                 else -> h > 15
             }
         }
@@ -677,23 +689,29 @@ class ShopActivity : Activity() {
         if (selRow < topRow) topRow = selRow
         if (selRow >= topRow + ROWS) topRow = selRow - ROWS + 1
         topRow = topRow.coerceIn(0, (rowsTotal - ROWS).coerceAtLeast(0))
+        // This page and the next row: covers still waiting for any other game are dropped
+        onScreen = shown.drop(topRow * COLUMNS).take((ROWS + 1) * COLUMNS).toHashSet()
         cards.forEachIndexed { i, card ->
             val index = topRow * COLUMNS + i
             val g = shown.getOrNull(index)
             card.view.visibility = if (g == null) View.INVISIBLE else View.VISIBLE
-            if (g == null) return@forEachIndexed
+            if (g == null) { card.bound = null; return@forEachIndexed }
             val focused = zone == Zone.GRID && index == sel
             card.frame.foreground = if (focused) getDrawable(R.drawable.fg_hero_border) else null
             card.view.scaleX = if (focused) 1.06f else 1f
             card.view.scaleY = card.view.scaleX
             card.view.elevation = if (focused) dp(6).toFloat() else 0f
             card.title.text = g.title
-            card.meta.text = listOfNotNull(if (duration != 0) durationOf(g)?.historia?.let { "⏱ " + Times.hours(it) } else sizeOf(g), g.year?.toString(), g.genres.firstOrNull()).joinToString(" · ")
+            card.meta.text = listOfNotNull(sizeOf(g), g.year?.toString(), g.genres.firstOrNull()).joinToString(" · ")
+            val historia = durationOf(g)?.historia
+            card.hours.visibility = if (historia != null) View.VISIBLE else View.GONE
+            card.hours.text = historia?.let { if (it < 1) "<1 h" else Times.hours(it) }
             card.rating.visibility = if (g.rating != null) View.VISIBLE else View.GONE
             card.rating.text = g.rating?.let { "★ " + String.format("%.1f", it).replace('.', ',') }
             val job = jobOf(g)
             when {
-                isOwned(g) -> badge(card, "En el stick", getColor(R.color.ok), R.drawable.ic_shop_check)
+                // Next to the hours there is only room for the check
+                isOwned(g) -> badge(card, if (historia != null) "" else "En el stick", getColor(R.color.ok), R.drawable.ic_shop_check)
                 job?.state == ShopDownloads.State.RUNNING -> badge(card, "${(job.progress * 100).toInt()} %", Color.WHITE)
                 job?.state == ShopDownloads.State.QUEUED -> badge(card, "En cola", Color.WHITE)
                 job?.state == ShopDownloads.State.ERROR -> badge(card, "Error", Color.parseColor("#F87171"))
@@ -705,19 +723,19 @@ class ShopActivity : Activity() {
             if (card.bound !== g) {
                 card.bound = g
                 card.cover.setImageDrawable(null)
-                loadCover(g) { bmp -> if (card.bound === g) card.cover.setImageBitmap(bmp ?: logoCover(this, console, dp(CARD_DP))) }
+                loadCover(g, { g in onScreen }) { bmp -> if (card.bound === g) card.cover.setImageBitmap(bmp ?: logoCover(this, console, dp(CARD_DP))) }
             }
         }
         // Next row ready before you get there
         for (i in (topRow + ROWS) * COLUMNS until (topRow + ROWS + 1) * COLUMNS) {
-            shown.getOrNull(i)?.let { loadCover(it) {} }
+            shown.getOrNull(i)?.let { g -> loadCover(g, { g in onScreen }) {} }
         }
     }
 
     /** The webapp's box art when it sent one; otherwise looked up by name like the home screen. */
-    private fun loadCover(g: ShopGame, onLoaded: (android.graphics.Bitmap?) -> Unit) {
+    private fun loadCover(g: ShopGame, wanted: () -> Boolean, first: Boolean = false, onLoaded: (android.graphics.Bitmap?) -> Unit) {
         val url = g.cover
-        if (url != null) covers.loadUrl(url, dp(CARD_DP), onLoaded) else covers.load(coverProbe(g), dp(CARD_DP), onLoaded)
+        if (url != null) covers.loadUrl(url, dp(CARD_DP), wanted, first, onLoaded) else covers.load(coverProbe(g), dp(CARD_DP), wanted, first, onLoaded)
     }
 
     /** A Game named like the download, for CoverLoader (multi-disc box art is named without "(Disc 1)"). */
@@ -1020,7 +1038,8 @@ class ShopActivity : Activity() {
         viewer.visibility = View.GONE
         fichaHero.setImageDrawable(null)
         fichaCover.setImageDrawable(null)
-        loadCover(g) { bmp -> if (ficha === g) fichaCover.setImageBitmap(bmp ?: logoCover(this, console, dp(200))) }
+        fichaShotViews.forEach { it.tag = null }
+        loadCover(g, { ficha === g }, first = true) { bmp -> if (ficha === g) fichaCover.setImageBitmap(bmp ?: logoCover(this, console, dp(200))) }
         fichaTitle.text = g.title
         fichaMeta.text = fichaMeta.withIcons(listOfNotNull(
             g.rating?.let { "★ " + String.format("%.1f", it).replace('.', ',') },
@@ -1064,18 +1083,20 @@ class ShopActivity : Activity() {
         // Description, trailer and screenshots, like the webapp
         io.execute {
             // The ficha kept on the stick when there is one (games on the stick: Fichas), else from the webapp
-            val info = Fichas.cached(this, g.title, console.id)?.takeIf { !it.stale }?.info
-                ?: runCatching { ShopApi.igdb(g.title, console.id) }.getOrNull()
+            val kept = Fichas.cached(this, g.title, console.id)?.takeIf { !it.stale }?.info
+            val asked = if (kept == null) runCatching { ShopApi.igdbOrThrow(g.title, console.id) } else null
+            val info = kept ?: asked?.getOrNull()
             runOnUiThread {
                 if (ficha !== g) return@runOnUiThread
                 fichaIgdb = info
                 fichaLoading.show(false)
                 fichaDesc.visibility = View.VISIBLE
-                fichaDesc.text = info?.description ?: "Sin descripción en IGDB."
+                fichaDesc.text = info?.description
+                    ?: if (asked?.isFailure == true) "No se ha podido pedir la ficha. Vuelve a abrirla para reintentar." else "Sin descripción en IGDB."
                 if (g.rating == null && info?.rating != null) {
                     fichaMeta.text = "★ " + String.format("%.1f", info.rating).replace('.', ',') + "   ·   " + fichaMeta.text
                 }
-                info?.screenshots?.firstOrNull()?.let { url -> covers.loadUrl(url, dp(480)) { if (ficha === g) fichaHero.setImageBitmap(it) } }
+                info?.screenshots?.firstOrNull()?.let { url -> covers.loadUrl(url, dp(480), { ficha === g }, first = true) { if (ficha === g) fichaHero.setImageBitmap(it) } }
                 renderFicha()
                 if (mediaDirect >= 0) {
                     fichaRow = 1
@@ -1096,7 +1117,7 @@ class ShopActivity : Activity() {
         renderGrid()
     }
 
-    /** The three times (only the ones HowLongToBeat has) and the source line, under the ficha's info line. */
+    /** The three times (only the ones HowLongToBeat has) in one capsule, and the source line, under the info line. */
     private fun renderTimes(g: ShopGame) {
         fichaTimes.removeAllViews()
         val d = durationOf(g)
@@ -1104,11 +1125,25 @@ class ShopActivity : Activity() {
             fichaTimes.visibility = View.GONE
             return
         }
-        val row = LinearLayout(this)
-        d.historia?.let { row.addView(timeChip(it, "Historia"), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
-        d.extras?.let { row.addView(timeChip(it, "Con extras"), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
-        d.completo?.let { row.addView(timeChip(it, "Al 100 %")) }
-        fichaTimes.addView(row)
+        val capsule = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(11), dp(4), dp(12), dp(4))
+            background = round(Color.parseColor("#1F9D8CFF"), 9)
+            addView(ImageView(this@ShopActivity).apply {
+                setImageResource(R.drawable.ic_time)
+                setColorFilter(getColor(R.color.brand_accent))
+            }, LinearLayout.LayoutParams(dp(13), dp(13)).apply { marginEnd = dp(9) })
+        }
+        listOfNotNull(
+            d.historia?.let { Triple(it, "Historia", R.color.brand_accent) },
+            d.extras?.let { Triple(it, "Con extras", R.color.text) },
+            d.completo?.let { Triple(it, "Al 100 %", R.color.text) },
+        ).forEachIndexed { i, (hours, label, color) ->
+            if (i > 0) capsule.addView(View(this).apply { setBackgroundColor(Color.parseColor("#599D8CFF")) },
+                LinearLayout.LayoutParams(dp(1), dp(13)).apply { marginStart = dp(10); marginEnd = dp(10) })
+            capsule.addView(timeText(hours, label, getColor(color)))
+        }
+        fichaTimes.addView(capsule, LinearLayout.LayoutParams(-2, -2))
         fichaTimes.addView(text(8.5f, R.color.text_3).apply {
             text = "Tiempos aproximados, según los jugadores de HowLongToBeat."
             setPadding(0, dp(4), 0, 0)
@@ -1116,14 +1151,15 @@ class ShopActivity : Activity() {
         fichaTimes.visibility = View.VISIBLE
     }
 
-    /** «7 h  Historia»: the hours bold, the label plain. */
-    private fun timeChip(hours: Double, label: String) = text(10f, R.color.text).apply {
-        text = android.text.SpannableStringBuilder("${Times.hours(hours)}  ").apply {
-            setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, length, 0)
-            append(label)
+    /** «7 h  Historia»: the hours big and bold in [color], the label small and soft. */
+    private fun timeText(hours: Double, label: String, color: Int) = text(10f, R.color.text_2).apply {
+        val big = Times.hours(hours)
+        text = android.text.SpannableStringBuilder("$big  $label").apply {
+            setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, big.length, 0)
+            setSpan(android.text.style.RelativeSizeSpan(1.3f), 0, big.length, 0)
+            setSpan(android.text.style.ForegroundColorSpan(color), 0, big.length, 0)
         }
-        setPadding(dp(10), dp(4), dp(10), dp(4))
-        background = round(Color.parseColor("#1F9D8CFF"), 7)
+        maxLines = 1
     }
 
     private val hasTrailer get() = fichaIgdb?.trailerId != null
@@ -1200,7 +1236,9 @@ class ShopActivity : Activity() {
             if (v.tag != url) {
                 v.tag = url
                 v.setImageDrawable(null)
-                covers.loadUrl(url, dp(150)) { if (v.tag == url) v.setImageBitmap(it) }
+                covers.loadUrl(url, dp(150), { ficha === g }, first = true) {
+                    if (v.tag == url) { v.setImageBitmap(it); if (it == null) v.tag = null } // failed: asked again next time
+                }
             }
             val focus = fichaRow == 1 && i == fichaShot
             val play = if (i == 0 && hasTrailer) getDrawable(R.drawable.ic_shop_play_badge) else null
@@ -1423,7 +1461,7 @@ class ShopActivity : Activity() {
         val url = shots[viewerIndex]
         viewerImage.setImageDrawable(null)
         viewerImage.tag = url
-        covers.loadUrl(url, dp(900)) { if (viewerImage.tag == url) viewerImage.setImageBitmap(it) }
+        covers.loadUrl(url, dp(900), first = true) { if (viewerImage.tag == url) viewerImage.setImageBitmap(it) }
         viewerCount.text = hints("${viewerIndex + 1} / ${shots.size}      ◀ ▶  Cambiar      [O]  Cerrar")
     }
 

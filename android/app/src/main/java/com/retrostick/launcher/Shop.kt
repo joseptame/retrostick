@@ -76,6 +76,8 @@ class IgdbInfo(
     val genres: List<String> = emptyList(), val year: Int? = null,
     /** Local players (1 = single player), null when IGDB doesn't say */
     val players: Int? = null,
+    /** IGDB's cover: the last resort when libretro-thumbnails has no box art */
+    val coverUrl: String? = null,
 )
 
 /** Same idea as the webapp's looseKey: lower case, no accents, letters and digits only. */
@@ -181,7 +183,14 @@ object ShopApi {
     fun igdb(title: String, console: String): IgdbInfo? = runCatching { igdbOrThrow(title, console) }.getOrNull()
 
     /** Same, but a failed request (no internet, server error, not paired) throws; null only means IGDB has none. */
-    fun igdbOrThrow(title: String, console: String): IgdbInfo? {
+    fun igdbOrThrow(title: String, console: String): IgdbInfo? =
+        askIgdb(title, console)
+            // IGDB keeps «Tomb Raider II - Starring Lara Croft» as plain «Tomb Raider II»
+            ?: title.replace(STARRING, "").takeIf { it != title }?.let { askIgdb(it, console) }
+
+    private val STARRING = Regex("""\s*-?\s+(starring|featuring)\s.*$""", RegexOption.IGNORE_CASE)
+
+    private fun askIgdb(title: String, console: String): IgdbInfo? {
         val conn = open("${BuildConfig.WEBAPP_URL}/api/igdb?title=${URLEncoder.encode(title, "UTF-8")}&console=$console")
         val json = try {
             if (conn.responseCode != 200) throw IllegalStateException("La webapp respondió ${conn.responseCode}")
@@ -201,6 +210,7 @@ object ShopApi {
             genres = json.optJSONArray("genres")?.let { a -> List(a.length()) { a.getString(it) } }.orEmpty(),
             year = if (json.isNull("year")) null else json.optInt("year").takeIf { it > 0 },
             players = if (json.isNull("players")) null else json.optInt("players").takeIf { it > 0 },
+            coverUrl = json.optString("coverUrl").takeIf { it.isNotEmpty() && it != "null" },
         )
     }
 

@@ -476,6 +476,14 @@ https://raw.githubusercontent.com/libretro-thumbnails/<Sistema>/master/Named_Box
 - **Preferencia del usuario: portada europea siempre que exista.** Con el índice de `Named_Boxarts` (API de GitHub, `git/trees`, en caché una semana), entre las portadas con el mismo título se elige: europea con el nombre exacto > edición española `(Spain)` > otra europea > nombre exacto > otra región. Se descartan Beta/Proto/Demo/Sample/Kiosk.
 - Sin índice (sin red o límite de la API): nombre exacto, sin la parte de idiomas `(En,Fr,De,…)`, `(Europe)`, `(USA, Europe)` y `(USA)`. Si no hay ninguna, tarjeta generada con degradado y título (como en la primera maqueta).
 - Caché en el service worker (`CacheFirst`, 30 días).
+- **Fuentes** (`pwa/src/lib/thumbs.ts` y `Covers.kt` en el stick): primero el servidor de libretro
+  (`thumbnails.libretro.com`) mientras responda; si no (se quedó sin espacio a finales de noviembre de 2026,
+  libretro-thumbnails#174), los mismos archivos de su repositorio en GitHub, por wsrv.nl o `rawcdn.githack.com`.
+  Se comprueba pidiendo una portada fija (la web al abrirse, el stick cada media hora), así que vuelve a usarse
+  solo. En el stick, el último recurso es la portada de IGDB de la ficha.
+- **Capturas de cada consola** (`api/igdb.ts`, para las conversiones y los juegos sin capturas en IGDB): la lista
+  del servidor de libretro y, si no la da, `public/db/snaps-<consola>.json` (`npm run build-snaps`). Una conversión
+  sin capturas propias enseña las de IGDB.
 
 ### 7.6 Requisitos técnicos
 - Funciona bien con una mano en el móvil. Objetivos táctiles de al menos 44 px.
@@ -541,6 +549,9 @@ https://raw.githubusercontent.com/libretro-thumbnails/<Sistema>/master/Named_Box
   R1 / R2, `docs/mandos.md`), la cuenta de RetroAchievements y un arranque limpio (sin la franja de carga ni los
   avisos de sesión, reasignaciones, configuración o mando), y en los `.opt` de cada núcleo la pantalla de inicio.
 - **Portadas:** libretro-thumbnails (misma regla que la PWA, 7.5), con caché en disco y tarjeta de degradado si no hay portada o no hay red.
+  Lo que ya está en el stick no espera detrás de las descargas, la portada grande tiene su propio turno, al cambiar
+  rápido de pestaña se descartan las peticiones de las que quedan atrás y las de las pestañas de al lado se cargan en
+  memoria de antemano (`Covers.kt`).
 
 ### 8.2b Pestaña Retro Ajustes
 Tarjetas grandes navegables con el mando, en 5 columnas, con los emojis como iconos (decisión del usuario). La
@@ -654,10 +665,10 @@ En el inicio: **R2** abre los logros del juego, **▲** desde la estantería sub
   (europea primero), discos juntos, con portada, géneros, nota y año de IGDB.
 - **Filtros** (fila sobre las portadas): Buscar (teclado propio), Mejor valorados / A–Z / Más nuevos, Género,
   «Para dos» (`pwa/scripts/build-players.ts`), **Duración** (cortos / medios / largos, por el tiempo de historia;
-  con el filtro puesto cada portada dice «⏱ 4 h» en vez del tamaño) y **↺ Restablecer** (lo devuelve todo a como
+  cada portada lleva abajo a la derecha una pastilla con las horas de historia, cuando se saben) y **↺ Restablecer** (lo devuelve todo a como
   estaba; atenuado si no hay nada que quitar).
 - **Ficha:** descripción, idiomas («Traducción al español disponible», 8.2j), tráiler y capturas (la fila se desplaza
-  con el cursor), los tiempos de HowLongToBeat («7 h Historia», «Con extras», «Al 100 %» cuando los hay) y los botones.
+  con el cursor), los tiempos de HowLongToBeat en una cápsula («7 h Historia», «Con extras», «Al 100 %» cuando los hay) y los botones.
   Con varias versiones (8.2k), la línea de debajo dice lo que ocupa la que tiene el
   cursor y si es **CHD** o **BIN/CUE**; arriba, el tamaño y el formato del juego. Los juegos de PS1 que llegan en zip
   dicen lo que ocupan sus .bin/.cue (lo que baja el stick y ocupa el juego), no el zip.
@@ -671,7 +682,7 @@ En el inicio: **R2** abre los logros del juego, **▲** desde la estantería sub
 
 ### 8.2m Otras pantallas
 - **Detalles** (□ en el inicio, `DetailsActivity`): Jugar / Continuar con la captura de cada guardado, tiempo jugado,
-  **Duración aproximada** (cuánto suele durar y, con el tiempo jugado, una barra «Vas por el 42 % de la historia»),
+  **Duración aproximada** (una regla con los tres tiempos, rellena hasta lo jugado, y «Quedan aprox. 13 horas» de la historia),
   logros, partidas, «Lo he terminado» (🏆, `Finished.kt` → `Partidas/.stick/terminados.json`), Manual (PDF escaneado
   de archive.org, `Manuals.kt` / `ManualActivity`), Trucos (8.2e), Idioma (8.2j) y Borrar.
 - **Vista en lista** (`HomeList.kt`): los juegos a la izquierda y la ficha completa a la derecha sobre su captura.

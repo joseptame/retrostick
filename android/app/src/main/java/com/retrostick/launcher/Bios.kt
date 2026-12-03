@@ -59,7 +59,8 @@ object Bios {
         e to when {
             !f.isFile -> State.MISSING
             e.zipCrcs.isNotEmpty() -> if (zipCrcs(f).containsAll(e.zipCrcs)) State.OK else State.UNKNOWN
-            md5(f) in e.md5 -> State.OK
+            // Just reinstalled, the files are there but unreadable until the storage permission is given
+            runCatching { md5(f) }.getOrDefault("") in e.md5 -> State.OK
             else -> State.UNKNOWN
         }
     }
