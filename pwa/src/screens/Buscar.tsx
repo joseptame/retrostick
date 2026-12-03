@@ -9,7 +9,7 @@ import { requestForTarget, targetParent, type StickTarget } from '../lib/library
 import { CollectionSheet } from '../components/CollectionSheet'
 import { FilterSheet, filtersActive, NO_FILTERS, UNRATED, type Filters, type FilterSection } from '../components/FilterSheet'
 import { archiveFileUrl, downloadUrl, groupDiscs, listItemFiles, m3uName, packedRom, proxyPath, type ArchiveEntry } from '../lib/archive'
-import { consoleForFile, CONSOLES, extension, isCartridge, type ConsoleId } from '../lib/consoles'
+import { consoleForFile, CONSOLES, extension, isCartridge, isRomsetConsole, type ConsoleId } from '../lib/consoles'
 import { uploadResumable } from '../lib/drive'
 import { formatBytes } from '../lib/format'
 import { fetchIgdb, type IgdbGame } from '../lib/igdb'
@@ -17,7 +17,7 @@ import { genreEs, loadLookup, type Brief } from '../lib/igdbdb'
 import { baseName, bestVariants, displayTitle, fileOnly, isDemo, looseKey, regionCode } from '../lib/names'
 import { loadTimes, type Durations } from '../lib/times'
 import { collectionFor, loadRecents, removeRecent, saveRecent, setCollectionFor, type RecentCollection } from '../lib/recents'
-import { identify, type Identification } from '../lib/romdb'
+import { identify, namedRomsets, romsetTitle, type Identification } from '../lib/romdb'
 import { transferFromArchive } from '../lib/transfer'
 import { isActive } from '../lib/uploads'
 
@@ -46,6 +46,16 @@ const DUPLICATE = 'Ya está en la colección'
 
 const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
+// A Neo Geo game is a .zip with a short name: its console, title and box art come from its long one (`romset`).
+const consoleOf = (e: ArchiveEntry, fallback: ConsoleId): ConsoleId => (e.romset ? 'neogeo' : (consoleForFile(e.name) ?? fallback))
+const titleOf = (e: ArchiveEntry) => (e.romset ? romsetTitle(e.romset) : displayTitle(e.name))
+const artName = (e: ArchiveEntry) => e.romset ?? e.name
+function briefOf(info: (name: string) => Brief | null, e: ArchiveEntry): Brief | null {
+  if (!e.romset) return info(baseName(e.name))
+  const title = titleOf(e)
+  return info(e.romset) ?? info(title) ?? info(title.split(' - ')[0])
+}
+
 export function Buscar({ state }: { state: AppState }) {
   const [consoleId, setConsoleId] = useState<ConsoleId>('gba')
   /** Buscar starts on a platform picker: nothing is loaded until one is chosen. */
@@ -69,6 +79,8 @@ export function Buscar({ state }: { state: AppState }) {
   const [job, setJob] = useState<Job | null>(null)
   const [ficha, setFicha] = useState<Ficha | null>(null)
   const loaded = useRef(false)
+  /** The latest collection asked for: a slower one that arrives after it is dropped. */
+  const asked = useRef({ n: 0, id: '' })
 
   // One upload at a time, wherever it was started (it keeps going if you leave Buscar).
   const busy = state.uploads.some(isActive)
@@ -89,23 +101,28 @@ export function Buscar({ state }: { state: AppState }) {
   async function load(id: string) {
     const clean = id.trim()
     if (!clean) return
+    const mine = asked.current.n + 1
+    asked.current = { n: mine, id: clean }
     setLoading(true)
     setError(null)
     setEntries(null)
     try {
       const { entries: list, archive, title: t } = await listItemFiles(clean, consoleId)
+      const romsets = isRomsetConsole(consoleId) ? await namedRomsets(list) : null
+      if (mine !== asked.current.n) return
       setLoadedId(clean)
       setArchiveName(archive)
       setTitle(t)
-      setEntries(groupDiscs(list))
+      setEntries(romsets ?? groupDiscs(list))
       // Count the games the list will show: ROMs only, discs joined, no demos, one release per title.
-      const games = bestVariants(groupDiscs(list).filter((e) => consoleForFile(e.name) && !isDemo(e.name)))
+      const games = romsets ?? bestVariants(groupDiscs(list).filter((e) => consoleForFile(e.name) && !isDemo(e.name)))
       setRecents(saveRecent({ id: clean, title: t, count: games.length }))
     } catch (e) {
+      if (mine !== asked.current.n) return
       setError(e instanceof Error ? e.message : String(e))
       setEntries([])
     } finally {
-      setLoading(false)
+      if (mine === asked.current.n) setLoading(false)
     }
   }
 
@@ -116,7 +133,7 @@ export function Buscar({ state }: { state: AppState }) {
     if (!loaded.current) {
       loaded.current = true
       load(want ?? loadedId)
-    } else if (want && want !== loadedId) {
+    } else if (want && want !== asked.current.id) {
       setQuery('')
       load(want)
     }
@@ -161,9 +178,9 @@ export function Buscar({ state }: { state: AppState }) {
     const total = discs.reduce((n, d) => n + d.size, 0)
     const id = state.uploadsApi.start({
       key: `${loadedId}/${key}`,
-      title: displayTitle(entry.name),
+      title: titleOf(entry),
       console,
-      coverName: entry.name,
+      coverName: artName(entry),
       total,
       toStick,
       detail: discs.length > 1 ? `${discs.length} discos` : undefined,
@@ -195,7 +212,7 @@ export function Buscar({ state }: { state: AppState }) {
       if (full.length) state.notify(`No cabe en ${full.join(' ni en ')}: se queda en tu Drive`)
       setJob({ key, entry, phase: 'done', progress: 1 })
       state.uploadsApi.finish(id)
-      state.notify(`${displayTitle(entry.name)}: subido${discs.length > 1 ? ` (${discs.length} discos)` : ''}`)
+      state.notify(`${titleOf(entry)}: subido${discs.length > 1 ? ` (${discs.length} discos)` : ''}`)
       state.refresh()
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
@@ -207,11 +224,12 @@ export function Buscar({ state }: { state: AppState }) {
 
   async function upload(entry: ArchiveEntry) {
     if (!state.folders || !state.online || busy) return
-    const console = consoleForFile(entry.name) ?? consoleId
+    const console = consoleOf(entry, consoleId)
     const key = entry.name
     // Loose discs (PS1 .chd, hundreds of MB): the server copies them from archive.org into Drive,
     // so they never pass through the phone. Discs of one game go together, with their .m3u.
-    if (!archiveName && !isCartridge(console)) return uploadByServer(entry, console)
+    // Neo Geo romsets too: copied as they are, under their own name (identifying them would rename them).
+    if (entry.romset || (!archiveName && !isCartridge(console))) return uploadByServer(entry, console)
     const id = state.uploadsApi.start({
       key: `${loadedId}/${key}`,
       title: displayTitle(entry.name),
@@ -279,7 +297,7 @@ export function Buscar({ state }: { state: AppState }) {
   async function openFicha(entry: ArchiveEntry) {
     setFicha({ entry, data: null, loading: true, error: null })
     try {
-      const data = await fetchIgdb(displayTitle(entry.name), consoleForFile(entry.name) ?? consoleId)
+      const data = await fetchIgdb(titleOf(entry), consoleOf(entry, consoleId))
       setFicha((f) => (f && f.entry.name === entry.name ? { ...f, data, loading: false } : f))
     } catch (e) {
       setFicha((f) =>
@@ -293,9 +311,11 @@ export function Buscar({ state }: { state: AppState }) {
   const info = lookup?.id === consoleId ? lookup.fn : null
   const base = useMemo(
     () =>
-      bestVariants((entries ?? []).filter((e) => consoleForFile(e.name) === consoleId && !isDemo(e.name)))
-        .filter((e) => !q || norm(e.name).includes(q))
-        .map((e) => ({ e, info: info?.(baseName(e.name)) ?? null })),
+      (isRomsetConsole(consoleId)
+        ? (entries ?? []).filter((e) => e.romset)
+        : bestVariants((entries ?? []).filter((e) => !e.romset && consoleForFile(e.name) === consoleId && !isDemo(e.name))))
+        .filter((e) => !q || norm(e.name).includes(q) || norm(e.romset ?? '').includes(q))
+        .map((e) => ({ e, info: info ? briefOf(info, e) : null })),
     [entries, consoleId, q, info],
   )
   const genreCounts = useMemo(() => {
@@ -425,7 +445,7 @@ export function Buscar({ state }: { state: AppState }) {
             <div className="grid gp-grid">
               {shown.map(({ e, info: brief }, i) => {
                 const isJob = job?.key === e.name
-                const c = consoleForFile(e.name) ?? consoleId
+                const c = consoleOf(e, consoleId)
                 // An upload started before leaving and coming back to Buscar lives in the shared list.
                 const shared = state.uploads.find((u) => u.key === `${loadedId}/${e.name}`)
                 let cardState: CardState = { kind: 'idle' }
@@ -442,11 +462,11 @@ export function Buscar({ state }: { state: AppState }) {
                   <SearchCard
                     key={e.name}
                     console={c}
-                    fileName={e.name}
-                    title={displayTitle(e.name)}
+                    fileName={artName(e)}
+                    title={titleOf(e)}
                     meta={[regionCode(e.name), e.discs ? `${e.discs.length} discos` : null, formatBytes(e.size)].filter(Boolean).join(' · ')}
                     rating={info ? (brief?.rating ?? null) : undefined}
-                    hours={times?.id === c ? times.fn(baseName(e.name))?.historia : undefined}
+                    hours={times?.id === c ? times.fn(e.romset ? titleOf(e) : baseName(e.name))?.historia : undefined}
                     state={cardState}
                     locked={busy && !isJob}
                     online={state.online}
@@ -493,11 +513,12 @@ export function Buscar({ state }: { state: AppState }) {
 
       {ficha && (
         <GameSheet
-          consoleId={consoleForFile(ficha.entry.name) ?? consoleId}
-          fileName={ficha.entry.name}
-          fallbackTitle={displayTitle(ficha.entry.name)}
+          consoleId={consoleOf(ficha.entry, consoleId)}
+          fileName={artName(ficha.entry)}
+          timesName={ficha.entry.romset && titleOf(ficha.entry)}
+          fallbackTitle={titleOf(ficha.entry)}
           sizeLabel={formatBytes(ficha.entry.size)}
-          data={ficha.data && { ...ficha.data, rating: info?.(baseName(ficha.entry.name))?.rating ?? null }}
+          data={ficha.data && { ...ficha.data, rating: (info && briefOf(info, ficha.entry)?.rating) ?? null }}
           loading={ficha.loading}
           error={ficha.error}
           online={state.online}

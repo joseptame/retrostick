@@ -28,6 +28,19 @@ export async function romsetName(id: ConsoleId, short: string): Promise<string |
   return i === undefined ? null : db.names[i]
 }
 
+/**
+ * Neo Geo as Buscar lists it, like RetroShop (api/shop.ts): only the romsets FinalBurn Neo knows as Neo Geo games
+ * (others wouldn't start), each with its long name for the title, box art and ficha, sorted by title. `name` stays
+ * the archive.org path, whose short file name the core needs.
+ */
+export async function namedRomsets<T extends { name: string }>(entries: T[]): Promise<(T & { romset: string })[]> {
+  const named = await Promise.all(entries.map(async (e) => ({ e, long: await romsetName('neogeo', baseName(e.name)) })))
+  return named
+    // "A / B" as libretro writes it in file names, "A _ B": a slash would read as a folder
+    .flatMap(({ e, long }) => (long ? [{ ...e, romset: long.split('/').join('_') }] : []))
+    .sort((a, b) => romsetTitle(a.romset).localeCompare(romsetTitle(b.romset)))
+}
+
 const cache = new Map<ConsoleId, Promise<Db>>()
 
 export function loadDb(id: ConsoleId): Promise<Db> {

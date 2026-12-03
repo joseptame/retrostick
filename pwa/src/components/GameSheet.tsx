@@ -31,6 +31,8 @@ const DISMISS_PX = 110
 interface Props {
   consoleId: ConsoleId
   fileName: string
+  /** The name HowLongToBeat knows it by, when the file's isn't it (Neo Geo) */
+  timesName?: string
   fallbackTitle: string
   sizeLabel: string
   data: IgdbGame | null
@@ -98,9 +100,9 @@ export function GameSheet(p: Props) {
   useEffect(() => {
     setDurations(null)
     let live = true
-    void loadTimes(p.consoleId).then((lookup) => { if (live) setDurations(lookup(p.fileName)) })
+    void loadTimes(p.consoleId).then((lookup) => { if (live) setDurations(lookup(p.timesName ?? p.fileName)) })
     return () => { live = false }
-  }, [p.consoleId, p.fileName])
+  }, [p.consoleId, p.fileName, p.timesName])
 
   function onTouchStart(e: React.TouchEvent) {
     const atTop = (sheetRef.current?.scrollTop ?? 0) <= 0

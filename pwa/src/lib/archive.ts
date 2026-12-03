@@ -26,6 +26,8 @@ export interface ArchiveEntry {
    * it is expected to hold ("ActRaiser (Europe).sfc"), the real one is read from the archive on upload.
    */
   pack?: string
+  /** Neo Geo: the romset's long name ("mslug.zip" → "Metal Slug - Super Vehicle-001"), see namedRomsets (romdb.ts) */
+  romset?: string
   /** A multi-disc game: its discs in order (`name`/`size` are the first disc's / the total). */
   discs?: ArchiveEntry[]
 }
