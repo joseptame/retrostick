@@ -30,6 +30,11 @@ export function makeLookup(db: TimesDb): (name: string) => Durations | null {
   }
 }
 
+/** The Historia time as the covers show it, whole hours like on the stick: «8 h», «<1 h». */
+export function coverHours(h: number): string {
+  return h < 1 ? '<1 h' : `${Math.round(h)} h`
+}
+
 const cache = new Map<ConsoleId, Promise<TimesDb>>()
 
 /** Loads (once) the prebuilt times of a console. */

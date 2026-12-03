@@ -837,6 +837,12 @@ button.gp-btn.ok { animation: none; }
 .gp-rating.hi { color: #86efac; }
 .gp-rating.mid { color: #fcd34d; }
 .gp-rating.lo { color: #fca5a5; }
+.gp-hours {
+  position: absolute; bottom: 7px; right: 7px; z-index: 1; display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 7px 3px 6px; border-radius: 8px; font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff;
+  background: rgba(13, 11, 31, 0.82); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+}
+.gp-hours svg { width: 11px; height: 11px; color: #9d8cff; }
 .gp-rating.none { color: var(--muted); font-weight: 700; font-size: 10.5px; padding: 3px 7px; }
 
 /* Subidas (uploads list in Subir) */

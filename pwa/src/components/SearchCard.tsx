@@ -1,5 +1,6 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import type { ConsoleId } from '../lib/consoles'
+import { coverHours } from '../lib/times'
 import { Icon } from './icons'
 import { coverGradient, fitWideArt, useCoverUrl } from './ui'
 
@@ -17,6 +18,8 @@ interface CoverCardProps {
   action?: ReactNode
   /** IGDB rating 0..10 as a badge on the top-right corner; null = "Sin nota"; undefined = no badge */
   rating?: number | null
+  /** HowLongToBeat's Historia, as a pill on the bottom-right corner; nothing without it */
+  hours?: number | null
   className?: string
   style?: CSSProperties
   onOpen: () => void
@@ -27,7 +30,7 @@ interface CoverCardProps {
  * title, one meta line and one round action. The bar's backdrop is the same box art blurred, so each
  * card takes its game's colours. Shows a shimmer until the box art is downloaded.
  */
-export function CoverCard({ console, fileName, title, meta, metaTone, progress, action, rating, className, style, onOpen }: CoverCardProps) {
+export function CoverCard({ console, fileName, title, meta, metaTone, progress, action, rating, hours, className, style, onOpen }: CoverCardProps) {
   const { url, resolved, failed, setFailed } = useCoverUrl(console, fileName)
   /** src of the box art that finished downloading (a cached image may finish before React notices). */
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null)
@@ -70,6 +73,15 @@ export function CoverCard({ console, fileName, title, meta, metaTone, progress, 
             {rating.toFixed(1)}
           </span>
         )}
+        {hours != null && ready && (
+          <span className="gp-hours" role="img" aria-label={`Historia: ${hours < 1 ? 'menos de 1 hora' : `aprox. ${coverHours(hours)}`}`}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <circle cx="12" cy="12" r="9" />
+              <path d="M12 7v5l3.5 2" />
+            </svg>
+            {coverHours(hours)}
+          </span>
+        )}
       </div>
 
       <div className="gp-bar">
@@ -102,6 +114,7 @@ interface SearchCardProps {
   /** "EU · 4 MB" */
   meta: string
   rating?: number | null
+  hours?: number | null
   state: CardState
   /** Another game is uploading: this card's button waits. */
   locked: boolean
@@ -112,7 +125,7 @@ interface SearchCardProps {
 }
 
 /** Buscar: a game in an archive.org collection, with its upload button and progress. */
-export function SearchCard({ console, fileName, title, meta, rating, state, locked, online, style, onOpen, onUpload }: SearchCardProps) {
+export function SearchCard({ console, fileName, title, meta, rating, hours, state, locked, online, style, onOpen, onUpload }: SearchCardProps) {
   const running = state.kind === 'downloading' || state.kind === 'uploading'
 
   let status = meta
@@ -127,6 +140,7 @@ export function SearchCard({ console, fileName, title, meta, rating, state, lock
       title={title}
       meta={status}
       rating={rating}
+      hours={hours}
       metaTone={running ? 'running' : state.kind === 'failed' ? 'failed' : undefined}
       progress={state.kind === 'uploading' ? state.progress : state.kind === 'downloading' ? null : undefined}
       style={style}

@@ -15,6 +15,7 @@ import { formatBytes } from '../lib/format'
 import { fetchIgdb, type IgdbGame } from '../lib/igdb'
 import { genreEs, loadLookup, type Brief } from '../lib/igdbdb'
 import { baseName, bestVariants, displayTitle, fileOnly, isDemo, looseKey, regionCode } from '../lib/names'
+import { loadTimes, type Durations } from '../lib/times'
 import { collectionFor, loadRecents, removeRecent, saveRecent, setCollectionFor, type RecentCollection } from '../lib/recents'
 import { identify, type Identification } from '../lib/romdb'
 import { transferFromArchive } from '../lib/transfer'
@@ -52,6 +53,7 @@ export function Buscar({ state }: { state: AppState }) {
   const [filters, setFilters] = useState<Filters>(NO_FILTERS)
   const [filtersOpen, setFiltersOpen] = useState<FilterSection | null>(null)
   const [lookup, setLookup] = useState<{ id: ConsoleId; fn: (name: string) => Brief | null } | null>(null)
+  const [times, setTimes] = useState<{ id: ConsoleId; fn: (name: string) => Durations | null } | null>(null)
   const [recents, setRecents] = useState<RecentCollection[]>(loadRecents)
   const [loadedId, setLoadedId] = useState(() => collectionFor('gba') ?? recents[0]?.id ?? 'gba-pal')
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -128,6 +130,17 @@ export function Buscar({ state }: { state: AppState }) {
     loadLookup(consoleId)
       .then((fn) => alive && setLookup({ id: consoleId, fn }))
       .catch(() => alive && setLookup(null))
+    return () => {
+      alive = false
+    }
+  }, [consoleId])
+
+  // The hours on each cover (public/db/time-*.json); without them the cards just go without the pill.
+  useEffect(() => {
+    let alive = true
+    loadTimes(consoleId)
+      .then((fn) => alive && setTimes({ id: consoleId, fn }))
+      .catch(() => alive && setTimes(null))
     return () => {
       alive = false
     }
@@ -433,6 +446,7 @@ export function Buscar({ state }: { state: AppState }) {
                     title={displayTitle(e.name)}
                     meta={[regionCode(e.name), e.discs ? `${e.discs.length} discos` : null, formatBytes(e.size)].filter(Boolean).join(' · ')}
                     rating={info ? (brief?.rating ?? null) : undefined}
+                    hours={times?.id === c ? times.fn(baseName(e.name))?.historia : undefined}
                     state={cardState}
                     locked={busy && !isJob}
                     online={state.online}
