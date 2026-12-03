@@ -13,6 +13,10 @@ object News {
 
     /** Newest first. */
     val RELEASES = listOf(
+        Release(103, "1.31.0", listOf(
+            Item(R.drawable.ic_time, "Cuánto dura cada juego",
+                "En RetroShop, un filtro «Duración» (cortos, medios y largos) y en la ficha cuánto se tarda: historia, con extras y al 100 %, según los jugadores de HowLongToBeat. En Detalles, cuánto llevas de la historia."),
+        )),
         Release(101, "1.30.3", listOf(
             Item(R.drawable.ic_news, "Las descargas siguen mientras juegas",
                 "Si empiezas a jugar mientras RetroShop descarga un juego (o pasa uno de tu Drive al stick), la descarga ya no se para: sigue por detrás y el juego aparece en el inicio al acabar."),

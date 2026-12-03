@@ -42,6 +42,8 @@ class ShopActivity : Activity() {
     private var genre: String? = null
     /** «Para dos»: only games two people can play on one console */
     private var twoPlayers = false
+    /** «⏱ Duración» by Historia: 0 all, 1 short (hasta 5 h), 2 medium (5 a 15 h), 3 long (más de 15 h) */
+    private var duration = 0
     /** Text search (🔍 chip or the top face button): every word must appear in the title */
     private var query: String? = null
     private var catalog: ShopCatalog? = null
@@ -73,6 +75,7 @@ class ShopActivity : Activity() {
     private lateinit var fichaMeta: TextView
     private lateinit var fichaInfo: TextView
     private lateinit var fichaLangs: TextView
+    private lateinit var fichaTimes: LinearLayout
     private lateinit var fichaDesc: TextView
     /** Pulsing bars in place of the description until IGDB answers */
     private lateinit var fichaLoading: LoadingBars
@@ -265,8 +268,8 @@ class ShopActivity : Activity() {
 
         filters = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         col.addView(filters, LinearLayout.LayoutParams(-1, dp(30)).apply { topMargin = dp(12) })
-        // 🔍 Buscar · the sorts · Género · Para dos · Restablecer
-        repeat(Sort.values().size + 4) {
+        // 🔍 Buscar · the sorts · Género · Para dos · Duración · Restablecer
+        repeat(Sort.values().size + 5) {
             val v = text(10f, R.color.chip_text).apply {
                 gravity = Gravity.CENTER
                 setPadding(dp(13), 0, dp(13), 0)
@@ -352,6 +355,7 @@ class ShopActivity : Activity() {
         fichaMeta = text(12f, R.color.brand_accent).apply { typeface = resources.getFont(R.font.inter_semibold) }
         fichaInfo = text(10.5f, R.color.text_3)
         fichaLangs = text(10.5f, R.color.text_2)
+        fichaTimes = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fichaDesc = text(11.5f, R.color.text_2).apply {
             setLineSpacing(0f, 1.3f)
             maxLines = 5
@@ -379,6 +383,7 @@ class ShopActivity : Activity() {
             addView(fichaMeta, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
             addView(fichaInfo, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
             addView(fichaLangs, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(5) })
+            addView(fichaTimes, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(6) })
             addView(fichaDesc, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
             fichaLoading = LoadingBars(this@ShopActivity, lines = 4)
             addView(fichaLoading, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) })
@@ -496,6 +501,8 @@ class ShopActivity : Activity() {
         translatable = emptySet()
         applyFilters(resetSelection = true)
         io.execute {
+            // The times index first (off the UI thread): the filter and ficha read it for every game.
+            Times.warm(this, c)
             // The last copy first (parsing the PlayStation one takes a moment: never on the UI thread)
             val cached = ShopApi.cached(this, c)
             if (cached != null) runOnUiThread {
@@ -568,10 +575,22 @@ class ShopActivity : Activity() {
 
     private fun isOwned(g: ShopGame) = g.looseTitle in owned || ShopDownloads.jobFor(g)?.state == ShopDownloads.State.DONE
 
+    private fun durationLabel() = listOf("Todas", "Cortos", "Medios", "Largos")[duration]
+
+    private fun durationOf(g: ShopGame) = Times.ofTitle(this, console, g.title)
+
     private fun applyFilters(resetSelection: Boolean) {
         val all = catalog?.games.orEmpty()
         var list = if (genre != null) all.filter { genre in it.genres } else all
         if (twoPlayers) list = list.filter { it.players >= 2 }
+        if (duration != 0) list = list.filter { g ->
+            val h = durationOf(g)?.historia ?: return@filter false
+            when (duration) {
+                1 -> h < 5
+                2 -> h in 5.0..15.0
+                else -> h > 15
+            }
+        }
         val words = query?.split(Regex("""\s+"""))?.map(::looseKey)?.filter { it.isNotEmpty() }.orEmpty()
         if (words.isNotEmpty()) list = list.filter { g ->
             val hay = g.looseTitle + " " + looseKey(g.name)
@@ -613,7 +632,7 @@ class ShopActivity : Activity() {
             }
             v.alpha = if (selected) 1f else 0.75f
         }
-        val labels = listOf(query?.let { "«$it»" } ?: "Buscar") + Sort.values().map { it.label } + "Género: ${genre ?: "Todos"}" + "Para dos" + "↺  Restablecer"
+        val labels = listOf(query?.let { "«$it»" } ?: "Buscar") + Sort.values().map { it.label } + "Género: ${genre ?: "Todos"}" + "Para dos" + "Duración: ${durationLabel()}" + "↺  Restablecer"
         val canReset = filtered()
         filterViews.forEachIndexed { i, v ->
             v.text = labels[i]
@@ -622,6 +641,7 @@ class ShopActivity : Activity() {
                 i <= Sort.values().size -> Sort.values()[i - 1] == sort
                 i == Sort.values().size + 1 -> genre != null
                 i == Sort.values().size + 2 -> twoPlayers
+                i == Sort.values().size + 3 -> duration != 0
                 else -> false
             }
             val focus = zone == Zone.FILTERS && i == filterIndex
@@ -631,6 +651,7 @@ class ShopActivity : Activity() {
             v.setTextColor(if (on || focus) Color.WHITE else getColor(R.color.chip_text))
             if (i == 0) v.icon(R.drawable.ic_shop_search, 13, v.currentTextColor)
             if (i == Sort.values().size + 2) v.icon(R.drawable.ic_players, 13, v.currentTextColor)
+            if (i == Sort.values().size + 3) v.icon(R.drawable.ic_time, 13, v.currentTextColor)
             // Restablecer: dimmed while there's nothing to undo
             if (i == filterViews.lastIndex) v.alpha = if (canReset || focus) 1f else 0.45f
         }
@@ -643,6 +664,7 @@ class ShopActivity : Activity() {
             twoPlayers && genre != null -> "Ningún juego para dos de ese género."
             twoPlayers -> "No hay juegos para dos en esta colección."
             genre != null -> "Ningún juego de ese género."
+            duration != 0 -> "Ningún juego de esa duración."
             else -> "No hay juegos para ${console.name}."
         }
         renderStatus()
@@ -666,7 +688,7 @@ class ShopActivity : Activity() {
             card.view.scaleY = card.view.scaleX
             card.view.elevation = if (focused) dp(6).toFloat() else 0f
             card.title.text = g.title
-            card.meta.text = listOfNotNull(sizeOf(g), g.year?.toString(), g.genres.firstOrNull()).joinToString(" · ")
+            card.meta.text = listOfNotNull(if (duration != 0) durationOf(g)?.historia?.let { "⏱ " + Times.hours(it) } else sizeOf(g), g.year?.toString(), g.genres.firstOrNull()).joinToString(" · ")
             card.rating.visibility = if (g.rating != null) View.VISIBLE else View.GONE
             card.rating.text = g.rating?.let { "★ " + String.format("%.1f", it).replace('.', ',') }
             val job = jobOf(g)
@@ -841,7 +863,7 @@ class ShopActivity : Activity() {
     }
 
     /** Anything chosen in the filters row (Restablecer puts it all back) */
-    private fun filtered() = query != null || sort != Sort.RATING || genre != null || twoPlayers
+    private fun filtered() = query != null || sort != Sort.RATING || genre != null || twoPlayers || duration != 0
 
     private fun chooseFilter() {
         if (filterIndex == 0) return askSearch()
@@ -850,9 +872,9 @@ class ShopActivity : Activity() {
             applyFilters(resetSelection = true)
             return
         }
-        if (filterIndex == Sort.values().size + 3) {
+        if (filterIndex == Sort.values().size + 4) {
             if (!filtered()) return
-            query = null; sort = Sort.RATING; genre = null; twoPlayers = false
+            query = null; sort = Sort.RATING; genre = null; twoPlayers = false; duration = 0
             Sounds.play(Sounds.Sound.BACK)
             applyFilters(resetSelection = true)
             return
@@ -860,6 +882,16 @@ class ShopActivity : Activity() {
         if (filterIndex == Sort.values().size + 2) {
             twoPlayers = !twoPlayers
             applyFilters(resetSelection = true)
+            return
+        }
+        if (filterIndex == Sort.values().size + 3) {
+            AlertDialog.Builder(this, R.style.Dialog_RetroStick)
+                .setTitle("Duración")
+                .setItems(arrayOf("Todas", "Cortos (hasta 5 h)", "Medios (5 a 15 h)", "Largos (más de 15 h)")) { _, which ->
+                    duration = which
+                    applyFilters(resetSelection = true)
+                }
+                .showForPad()
             return
         }
         val counts = catalog?.games.orEmpty().flatMap { it.genres }.groupingBy { it }.eachCount()
@@ -1023,6 +1055,7 @@ class ShopActivity : Activity() {
             }
         }
         if (hasTranslation(g)) fichaLangs.visibility = View.VISIBLE
+        renderTimes(g)
         fichaDesc.text = ""
         fichaDesc.visibility = View.GONE
         fichaLoading.show(true)
@@ -1061,6 +1094,36 @@ class ShopActivity : Activity() {
         ficha = null
         fichaPanel.visibility = View.GONE
         renderGrid()
+    }
+
+    /** The three times (only the ones HowLongToBeat has) and the source line, under the ficha's info line. */
+    private fun renderTimes(g: ShopGame) {
+        fichaTimes.removeAllViews()
+        val d = durationOf(g)
+        if (d == null || !d.any) {
+            fichaTimes.visibility = View.GONE
+            return
+        }
+        val row = LinearLayout(this)
+        d.historia?.let { row.addView(timeChip(it, "Historia"), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
+        d.extras?.let { row.addView(timeChip(it, "Con extras"), LinearLayout.LayoutParams(-2, -2).apply { marginEnd = dp(7) }) }
+        d.completo?.let { row.addView(timeChip(it, "Al 100 %")) }
+        fichaTimes.addView(row)
+        fichaTimes.addView(text(8.5f, R.color.text_3).apply {
+            text = "Tiempos aproximados, según los jugadores de HowLongToBeat."
+            setPadding(0, dp(4), 0, 0)
+        })
+        fichaTimes.visibility = View.VISIBLE
+    }
+
+    /** «7 h  Historia»: the hours bold, the label plain. */
+    private fun timeChip(hours: Double, label: String) = text(10f, R.color.text).apply {
+        text = android.text.SpannableStringBuilder("${Times.hours(hours)}  ").apply {
+            setSpan(android.text.style.StyleSpan(Typeface.BOLD), 0, length, 0)
+            append(label)
+        }
+        setPadding(dp(10), dp(4), dp(10), dp(4))
+        background = round(Color.parseColor("#1F9D8CFF"), 7)
     }
 
     private val hasTrailer get() = fichaIgdb?.trailerId != null

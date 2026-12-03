@@ -152,6 +152,14 @@ h2 { font-size: 20px; font-weight: 800; }
   background: rgba(124, 108, 255, 0.14); border: 1px solid rgba(124, 108, 255, 0.28);
 }
 .gs-desc-wrap { margin-top: 16px; }
+.gs-times { margin-top: 16px; }
+.gs-time-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.gs-time {
+  font-size: 12px; font-weight: 600; padding: 5px 11px; border-radius: 20px; color: #d6cfff;
+  background: rgba(124, 108, 255, 0.14); border: 1px solid rgba(124, 108, 255, 0.28);
+}
+.gs-time b { color: #fff; font-weight: 800; }
+.gs-time-src { margin-top: 6px; font-size: 11px; color: var(--text-3); }
 .gs-desc { font-size: 14.5px; line-height: 1.6; color: var(--soft); }
 .gs-desc.clamped {
   display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;

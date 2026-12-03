@@ -41,3 +41,7 @@ Thumbs.db
 android/cores/build/
 android/cores/src/main/jniLibs/
 stick/dist/
+
+# Caché del volcado HowLongToBeat (build-times.ts)
+pwa/scripts/.hltb/
+android/.kotlin/

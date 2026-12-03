@@ -653,19 +653,25 @@ En el inicio: **R2** abre los logros del juego, **▲** desde la estantería sub
   `x-stick-token`, que se consigue vinculando el stick con el QR desde la webapp): sin demos, una versión por título
   (europea primero), discos juntos, con portada, géneros, nota y año de IGDB.
 - **Filtros** (fila sobre las portadas): Buscar (teclado propio), Mejor valorados / A–Z / Más nuevos, Género,
-  «Para dos» (`pwa/scripts/build-players.ts`) y **↺ Restablecer** (lo devuelve todo a como estaba; atenuado si no hay
-  nada que quitar).
+  «Para dos» (`pwa/scripts/build-players.ts`), **Duración** (cortos / medios / largos, por el tiempo de historia;
+  con el filtro puesto cada portada dice «⏱ 4 h» en vez del tamaño) y **↺ Restablecer** (lo devuelve todo a como
+  estaba; atenuado si no hay nada que quitar).
 - **Ficha:** descripción, idiomas («Traducción al español disponible», 8.2j), tráiler y capturas (la fila se desplaza
-  con el cursor) y los botones. Con varias versiones (8.2k), la línea de debajo dice lo que ocupa la que tiene el
+  con el cursor), los tiempos de HowLongToBeat («7 h Historia», «Con extras», «Al 100 %» cuando los hay) y los botones.
+  Con varias versiones (8.2k), la línea de debajo dice lo que ocupa la que tiene el
   cursor y si es **CHD** o **BIN/CUE**; arriba, el tamaño y el formato del juego. Los juegos de PS1 que llegan en zip
   dicen lo que ocupan sus .bin/.cue (lo que baja el stick y ocupa el juego), no el zip.
 - **Descargas:** en cola, con su progreso en la ficha y en la barra de arriba; si se cortan, siguen donde se quedaron.
   **Siguen mientras se juega** (1.30.3): un servicio en primer plano (`KeepAlive.kt`, con su notificación) evita que
   Android cierre RetroStick por memoria al abrir el emulador; lo mismo al pasar un juego de Drive al stick. Al acabar,
   el juego se copia a `JugandoAhora` en Drive. Si no cabe, lleva a Espacio.
+- **Duración:** los tiempos salen de HowLongToBeat (`pwa/public/db/time-<consola>.json`, se regenera con
+  `npx tsx scripts/build-times.ts` desde el volcado en `pwa/scripts/.hltb/`); el stick la guarda una semana (`Times.kt`)
+  y busca por título con el mismo `looseKey` de la webapp (que quita el «The»). Sin dato, no se muestra nada.
 
 ### 8.2m Otras pantallas
 - **Detalles** (□ en el inicio, `DetailsActivity`): Jugar / Continuar con la captura de cada guardado, tiempo jugado,
+  **Duración aproximada** (cuánto suele durar y, con el tiempo jugado, una barra «Vas por el 42 % de la historia»),
   logros, partidas, «Lo he terminado» (🏆, `Finished.kt` → `Partidas/.stick/terminados.json`), Manual (PDF escaneado
   de archive.org, `Manuals.kt` / `ManualActivity`), Trucos (8.2e), Idioma (8.2j) y Borrar.
 - **Vista en lista** (`HomeList.kt`): los juegos a la izquierda y la ficha completa a la derecha sobre su captura.

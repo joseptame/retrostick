@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { ConsoleId } from '../lib/consoles'
 import type { IgdbGame } from '../lib/igdb'
+import { loadTimes, type Durations } from '../lib/times'
 import { displayTitle, languages } from '../lib/names'
 
 /** Consoles with Spanish fan translations (public/db/trans-<console>.json, scripts/build-translations.ts). */
@@ -54,6 +55,7 @@ export function GameSheet(p: Props) {
   const [expanded, setExpanded] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [shot, setShot] = useState<number | null>(null)
+  const [durations, setDurations] = useState<Durations | null>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
   const touch = useRef<{ y: number; t: number; active: boolean } | null>(null)
 
@@ -91,6 +93,14 @@ export function GameSheet(p: Props) {
     setShot(null)
     sheetRef.current?.scrollTo({ top: 0 })
   }, [p.fileName])
+
+  // How long it takes (HowLongToBeat): three times if there's data, nothing otherwise.
+  useEffect(() => {
+    setDurations(null)
+    let live = true
+    void loadTimes(p.consoleId).then((lookup) => { if (live) setDurations(lookup(p.fileName)) })
+    return () => { live = false }
+  }, [p.consoleId, p.fileName])
 
   function onTouchStart(e: React.TouchEvent) {
     const atTop = (sheetRef.current?.scrollTop ?? 0) <= 0
@@ -225,6 +235,17 @@ export function GameSheet(p: Props) {
                 </div>
               )}
 
+              {durations && (
+                <div className="gs-times">
+                  <div className="gs-time-row">
+                    {durations.historia != null && <span className="gs-time"><b>{fmtH(durations.historia)} h</b> Historia</span>}
+                    {durations.extras != null && <span className="gs-time"><b>{fmtH(durations.extras)} h</b> Con extras</span>}
+                    {durations.completo != null && <span className="gs-time"><b>{fmtH(durations.completo)} h</b> Al 100 %</span>}
+                  </div>
+                  <p className="gs-time-src">Tiempos aproximados, según los jugadores de {durations.source}.</p>
+                </div>
+              )}
+
               {p.error && <Banner tone="error">{p.error}</Banner>}
 
               {d?.description ? (
@@ -314,6 +335,11 @@ export function GameSheet(p: Props) {
       )}
     </div>
   )
+}
+
+/** Hours for the times chips: "7", "1,8"… (Spanish decimal). */
+function fmtH(h: number): string {
+  return Number.isInteger(h) ? String(h) : h.toFixed(1).replace('.', ',')
 }
 
 function Rating({ value }: { value: number }) {

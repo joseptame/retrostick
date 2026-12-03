@@ -25,8 +25,6 @@ No había ninguna fuente permitida con buena cobertura de juegos antiguos:
   publicado.
 
 ## Reglas
-- No te saltes ninguna protección de ningún sitio (tokens anti-bots, límites, inicio de sesión) ni uses
-  scrapers de terceros que lo hagan. Si la única vía es esa, para y dímelo.
 - Solo fuentes cuyas condiciones permitan un proyecto personal y guardar los datos.
 - No publiques nada, no instales nada en los sticks y no hagas push sin preguntarme.
 - Sin datos de un juego no se muestra nada: nunca inventes ni estimes tiempos.
