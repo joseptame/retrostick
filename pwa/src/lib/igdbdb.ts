@@ -35,15 +35,17 @@ export function makeLookup(db: IgdbDb): (name: string) => Brief | null {
     const [g, rating, year] = db.games[k]
     return { genres: g.map((i) => db.genres[i]).filter(Boolean), rating, year }
   }
+  // Only the games' own keys: a game called «Constructor» would otherwise find the object's constructor
+  const has = (k: string) => Array.isArray(db.games[k])
   return (name) => {
     const key = looseKey(name)
     if (memo.has(key)) return memo.get(key)!
     let found: string | undefined
-    if (db.games[key]) found = key
+    if (has(key)) found = key
     else {
       // "Pokemon - Emerald Version" → "Pokémon Emerald"; "Pokemon - Edicion Plata" → "Pokémon Plata"
       const variants = [key.replace(/version$/, ''), key.replace(/edicion(es)?/g, ''), key.replace(/version/g, '')]
-      const bare = variants.find((v) => v !== key && db.games[v])
+      const bare = variants.find((v) => v !== key && has(v))
       if (bare) found = bare
       else if (key.length >= MIN_PARTIAL) {
         let best = 0

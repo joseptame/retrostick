@@ -23,7 +23,8 @@ export interface Durations {
 export function makeLookup(db: TimesDb): (name: string) => Durations | null {
   return (name) => {
     const t = db.games[looseKey(name)]
-    if (!t) return null
+    // Not just «is there something»: a game called «Constructor» finds the object's own constructor
+    if (!Array.isArray(t)) return null
     const [historia, extras, completo] = t
     if (historia == null && extras == null && completo == null) return null
     return { historia, extras, completo, source: db.source }

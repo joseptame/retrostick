@@ -249,3 +249,12 @@ describe('languages', () => {
     expect(languages('Spider-Man 2 - Enter - Electro (Europe, Australia) (Rev 1).chd').names).toEqual(['Inglés'])
   })
 })
+
+describe('a game called like an object property', () => {
+  it('has no times or IGDB data unless the file lists it', async () => {
+    const { makeLookup: times } = await import('./times')
+    const { makeLookup: igdb } = await import('./igdbdb')
+    expect(times({ generated: '', source: '', games: {} })('Constructor (Europe).chd')).toBeNull()
+    expect(igdb({ generated: '', genres: [], games: {} })('Constructor (Europe).chd')).toBeNull()
+  })
+})
