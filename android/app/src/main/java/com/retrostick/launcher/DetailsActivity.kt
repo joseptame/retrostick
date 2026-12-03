@@ -14,9 +14,11 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.io.File
@@ -44,6 +46,10 @@ class DetailsActivity : Activity() {
     private var row = 0
     private var col = 0
     private lateinit var finishedAction: TextView
+    /** The right column, which scrolls when it's taller than the screen (follows the cursor, see render) */
+    private lateinit var rightScroll: ScrollView
+    /** With «Duración aproximada» on screen everything above and below it sits closer */
+    private var compact = false
     /** The Trucos on for this game (their names), read on each build */
     private var cheatNames = listOf<String>()
     /** Spanish translations of this game (Translations), null while the list isn't on the stick; and the one in use */
@@ -61,18 +67,29 @@ class DetailsActivity : Activity() {
         build()
         col = cards.indexOfFirst { it.enabled }.coerceAtLeast(0)
         render()
+        // How long it takes: downloaded the first time (or a week later), then the card shows
+        Thread {
+            if (Times.warm(this, game.console)) runOnUiThread { if (!isDestroyed) rebuild() }
+        }.start()
         // The list of translations, fetched the first time (or a week later): the Idioma button shows once it's known
         if (Translations.supports(game.console)) Thread {
             Translations.refreshIndex(this, game.console)
             runOnUiThread {
                 if (isDestroyed || Translations.cachedFor(this, game).orEmpty().map { it.file } == translations.orEmpty().map { it.file }) return@runOnUiThread
-                val (r, c) = row to col
-                build(); row = r; col = c.coerceAtMost(if (r == 0) cards.size - 1 else actions.size - 1); render()
+                rebuild()
             }
         }.start()
     }
 
     // ---- Layout ----
+
+    /** Builds the screen again with what's known now, keeping the cursor where it was. */
+    private fun rebuild() {
+        val (r, c) = row to col
+        build()
+        row = r; col = c.coerceAtMost(if (r == 0) cards.size - 1 else actions.size - 1)
+        render()
+    }
 
     private fun build() {
         cheatNames = if (Cheats.supports(game.console)) Cheats.chosenNames(this, game) else emptyList()
@@ -132,6 +149,9 @@ class DetailsActivity : Activity() {
         }
 
         // Right: Jugar cards
+        val duration = durationCard()
+        compact = duration != null
+        val gap = if (compact) 10 else 16
         val auto = lastState(game)
         val quick = quickState(game)
         val cardRow = LinearLayout(this)
@@ -168,7 +188,7 @@ class DetailsActivity : Activity() {
             auto?.let { Triple("Donde lo dejaste", "al cerrar", it) },
             quick?.let { Triple("Guardado rápido", PadHints.quickSave(StickStatus.firstPadStyle()), it) },
         ).forEach { (name, what, f) ->
-            saves.addView(saveRow(name, what, formatWhen(f.lastModified()), backedUp), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(5) })
+            saves.addView(saveRow(name, what, formatWhen(f.lastModified()), backedUp), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(if (compact) 3 else 5) })
         }
         if (saves.childCount == 0) saves.addView(text(10.5f, R.color.text_2).apply { text = "Sin partidas guardadas en el stick." })
 
@@ -232,16 +252,25 @@ class DetailsActivity : Activity() {
                 setCompoundDrawablesRelative(getDrawable(R.drawable.ic_star)!!.mutate().apply { setBounds(0, 0, dp(12), dp(12)); setTint(getColor(R.color.cheat)) }, null, null, null)
                 compoundDrawablePadding = dp(7)
             }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) })
-            addView(section("Tu progreso"), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(16) })
+            addView(section("Tu progreso"), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(gap) })
             addView(tiles, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-            durationCard()?.let { addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(9) }) }
-            addView(section("Partidas en el stick"), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(16) })
+            duration?.let { addView(it, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(7) }) }
+            addView(section("Partidas en el stick"), LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(gap) })
             addView(saves, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
             addView(fileLine, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
         }
+        // Translation, fan version and cheat lines can still make it taller than the screen: it scrolls
+        rightScroll = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            isFocusable = false
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+            isVerticalFadingEdgeEnabled = true
+            setFadingEdgeLength(dp(18))
+            addView(right)
+        }
         val body = LinearLayout(this).apply {
             addView(left, LinearLayout.LayoutParams(dp(235), -1).apply { marginEnd = dp(32) })
-            addView(right, LinearLayout.LayoutParams(0, -2, 1f))
+            addView(rightScroll, LinearLayout.LayoutParams(0, -1, 1f))
         }
 
         // Bottom bar: actions and hints
@@ -319,7 +348,7 @@ class DetailsActivity : Activity() {
         val view = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             clipToOutline = true
-            addView(top, LinearLayout.LayoutParams(-1, dp(100)))
+            addView(top, LinearLayout.LayoutParams(-1, dp(if (compact) 68 else 100)))
             addView(LinearLayout(this@DetailsActivity).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(10), dp(8), dp(10), dp(10))
@@ -357,21 +386,28 @@ class DetailsActivity : Activity() {
         if (!d.any) return null
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(11), dp(9), dp(11), dp(10))
+            setPadding(dp(11), dp(6), dp(11), dp(7))
             background = round(Color.parseColor("#0DFFFFFF"), 8)
         }
-        card.addView(text(8f, R.color.text_3).apply { text = "DURACIÓN APROXIMADA"; letterSpacing = 0.14f; typeface = font(R.font.inter_semibold) })
+        val head = LinearLayout(this)
+        head.addView(text(8f, R.color.text_3).apply { text = "DURACIÓN APROXIMADA"; letterSpacing = 0.14f; typeface = font(R.font.inter_semibold) })
         d.historia?.let {
-            card.addView(text(15f, R.color.text).apply { text = Times.hours(it); typeface = font(R.font.inter_bold) },
-                LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(3) })
+            head.addView(text(15f, R.color.text).apply { text = Times.hours(it); typeface = font(R.font.inter_bold) },
+                LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(9) })
         }
+        card.addView(head)
         val historia = d.historia
         if (historia != null && game.finished == null && game.runtimeSeconds > 0) {
             val playedH = game.runtimeSeconds / 3600.0
             if (playedH < historia) {
                 val pct = ((playedH / historia) * 100).toInt().coerceIn(1, 99)
                 val left = historia - playedH
-                val leftText = if (left < 1) "menos de 1 h" else Times.hours(left)
+                // From 10 h on, whole hours («te quedan 13 h»); below that the decimal still says something
+                val leftText = when {
+                    left < 1 -> "menos de 1 h"
+                    left < 10 -> Times.hours(left)
+                    else -> "${Math.round(left)} h"
+                }
                 val bar = FrameLayout(this).apply { background = round(Color.parseColor("#1FFFFFFF"), 2) }
                 bar.addView(View(this).apply { background = round(getColor(R.color.brand_accent), 2) }, FrameLayout.LayoutParams(0, -1))
                 bar.post { bar.getChildAt(0).layoutParams = (bar.getChildAt(0).layoutParams as FrameLayout.LayoutParams).apply { width = maxOf(dp(3), bar.width * pct / 100) }; bar.requestLayout() }
@@ -443,6 +479,8 @@ class DetailsActivity : Activity() {
             }
             c.view.elevation = if (sel) dp(6).toFloat() else 0f
         }
+        // Down on the bottom actions shows the end of the right column; back up on Jugar, its start
+        rightScroll.post { rightScroll.smoothScrollTo(0, if (row == 1) rightScroll.getChildAt(0).height else 0) }
         actions.forEachIndexed { i, a ->
             val sel = row == 1 && i == col
             val danger = a.view.tag == true
@@ -539,10 +577,7 @@ class DetailsActivity : Activity() {
         val before = cheatNames
         val sameCheats = (if (Cheats.supports(game.console)) Cheats.chosenNames(this, game) else emptyList()) == before
         if (sameCheats && Translations.chosen(this, game) == translation?.file) return
-        val (r, c) = row to col
-        build()
-        row = r; col = c.coerceAtMost(if (r == 0) cards.size - 1 else actions.size - 1)
-        render()
+        rebuild()
     }
 
     private fun openManual() {

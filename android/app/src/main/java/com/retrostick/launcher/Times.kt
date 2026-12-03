@@ -5,6 +5,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.text.Normalizer
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Cuánto dura un juego (HowLongToBeat): the webapp's /db/time-<console>.json (pwa/scripts/build-times.ts), kept a
@@ -25,7 +26,7 @@ object Times {
     private fun indexFile(context: Context, console: Console) = File(dir(context), "index-${console.id}.json")
 
     /** Parsed index kept for the session (the RetroShop filter reads it for every game). */
-    private val cache = HashMap<String, Map<String, DoubleArray>?>()
+    private val cache = ConcurrentHashMap<String, Map<String, DoubleArray>>()
 
     /** The webapp's looseKey: display title, no accents, no leading «the», letters and digits only. */
     fun key(name: String): String =
@@ -34,24 +35,12 @@ object Times {
             .replace(Regex("^the |, the\\b"), "")
             .replace(Regex("[^a-z0-9]"), "")
 
-    /** The console's times, downloaded again after a week. Blocking; null without one. */
-    private fun index(context: Context, console: Console): Map<String, DoubleArray>? {
-        cache[console.id]?.let { return it }
-        val file = indexFile(context, console)
-        val fresh = file.isFile && System.currentTimeMillis() - file.lastModified() < INDEX_DAYS * 86_400_000
-        if (!fresh) runCatching {
-            val conn = ShopApi.open("${BuildConfig.WEBAPP_URL}/db/time-${console.id}.json")
-            try {
-                if (conn.responseCode == 200 && conn.contentType?.startsWith("application/json") == true) {
-                    val text = conn.inputStream.bufferedReader().readText()
-                    file.parentFile?.mkdirs()
-                    file.writeText(text)
-                }
-            } finally {
-                conn.disconnect()
-            }
-        }
-        val json = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return null
+    /** The console's times from the copy on the stick, never the network (read from the UI thread); null without one. */
+    private fun index(context: Context, console: Console): Map<String, DoubleArray>? =
+        cache[console.id] ?: read(context, console)?.also { cache[console.id] = it }
+
+    private fun read(context: Context, console: Console): Map<String, DoubleArray>? {
+        val json = runCatching { JSONObject(indexFile(context, console).readText()) }.getOrNull() ?: return null
         val games = json.optJSONObject("games") ?: return null
         val out = HashMap<String, DoubleArray>()
         val keys = games.keys()
@@ -60,8 +49,25 @@ object Times {
             val arr = games.optJSONArray(k) ?: continue
             out[k] = doubleArrayOf(arr.num(0), arr.num(1), arr.num(2))
         }
-        cache[console.id] = out
         return out
+    }
+
+    /** Downloads the console's times when there are none or they're a week old. Blocking; true if new ones arrived. */
+    private fun refresh(context: Context, console: Console): Boolean {
+        val file = indexFile(context, console)
+        if (file.isFile && System.currentTimeMillis() - file.lastModified() < INDEX_DAYS * 86_400_000) return false
+        return runCatching {
+            val conn = ShopApi.open("${BuildConfig.WEBAPP_URL}/db/time-${console.id}.json")
+            try {
+                if (conn.responseCode != 200 || conn.contentType?.startsWith("application/json") != true) return false
+                val text = conn.inputStream.bufferedReader().readText()
+                file.parentFile?.mkdirs()
+                file.writeText(text)
+            } finally {
+                conn.disconnect()
+            }
+            read(context, console)?.also { cache[console.id] = it } != null
+        }.getOrDefault(false)
     }
 
     private fun JSONArray.num(i: Int): Double = if (isNull(i)) -1.0 else optDouble(i)
@@ -84,10 +90,16 @@ object Times {
     /** The game's times, by its title. */
     fun of(context: Context, game: Game): Durations? = ofTitle(context, game.console, game.title)
 
-    /** Pre-downloads a console's index off the UI thread (called when the RetroShop catalog loads). */
-    fun warm(context: Context, console: Console) {
-        index(context, console)
-        if (console.id == "gbc") CONSOLES.firstOrNull { it.id == "gb" }?.let { index(context, it) }
+    /**
+     * Brings a console's times up to date and loads them, off the UI thread (RetroShop's catalog, Detalles).
+     * True if new ones were downloaded.
+     */
+    fun warm(context: Context, console: Console): Boolean {
+        val needed = listOfNotNull(console, CONSOLES.firstOrNull { it.id == "gb" }.takeIf { console.id == "gbc" })
+        // Every one of them, even after the first that brings something new
+        val updated = needed.map { refresh(context, it) }
+        needed.forEach { index(context, it) }
+        return true in updated
     }
 
     private fun durations(a: DoubleArray): Durations? {
@@ -97,7 +109,8 @@ object Times {
 
     /** «7 h» / «1,8 h», Spanish decimal, never «unas 7 h». */
     fun hours(h: Double): String {
-        val whole = h == Math.floor(h) && !java.lang.Double.isInfinite(h)
-        return if (whole) "${h.toInt()} h" else String.format(java.util.Locale.US, "%.1f", h).replace('.', ',') + " h"
+        // Rounded to tenths before looking for a decimal: 12.98 is «13 h», not «13,0 h»
+        val tenths = Math.round(h * 10)
+        return if (tenths % 10 == 0L) "${tenths / 10} h" else "${tenths / 10},${tenths % 10} h"
     }
 }

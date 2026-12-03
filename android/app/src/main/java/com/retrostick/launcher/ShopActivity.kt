@@ -586,8 +586,8 @@ class ShopActivity : Activity() {
         if (duration != 0) list = list.filter { g ->
             val h = durationOf(g)?.historia ?: return@filter false
             when (duration) {
-                1 -> h < 5
-                2 -> h in 5.0..15.0
+                1 -> h <= 5
+                2 -> h > 5 && h <= 15
                 else -> h > 15
             }
         }
