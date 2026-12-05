@@ -67,7 +67,11 @@ class HomeSetupActivity : Activity() {
     override fun onResume() {
         super.onResume()
         // Back from Android's home-app window: not chosen, so RetroStick stops being offered as home again
-        if (choosingHome) { choosingHome = false; HomeApp.settle(this) }
+        if (choosingHome) {
+            choosingHome = false
+            HomeApp.settle(this)
+            if (!isHome()) Toast.makeText(this, "La pantalla de inicio sigue siendo ${otherLauncherName()}", Toast.LENGTH_SHORT).show()
+        }
         if (::homeRow.isInitialized) render()
     }
 
@@ -421,7 +425,8 @@ class HomeSetupActivity : Activity() {
 
     /**
      * To RetroStick: offered as home (HomeApp) and Android's own window to choose it (Android 10+), or its home-app
-     * screen, or its «which launcher?» window. Back to the other launcher: no longer offered, Android goes back to it.
+     * screen, or its «which launcher?» window (also where that screen is an empty stand-in). Back to the other
+     * launcher: no longer offered, Android goes back to it.
      */
     private fun toggleHome() {
         Sounds.play(Sounds.Sound.OPEN)
@@ -438,9 +443,20 @@ class HomeSetupActivity : Activity() {
         val role = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q)
             getSystemService(android.app.role.RoleManager::class.java)?.takeIf { it.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) }
                 ?.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME) else null
-        val ok = runCatching { if (role != null) startActivityForResult(role, 0) else startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }.isSuccess ||
-            runCatching { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)) }.isSuccess
+        val window = role ?: Intent(Settings.ACTION_HOME_SETTINGS).takeIf { isRealScreen(it) }
+        val ok = (window != null && runCatching { if (window === role) startActivityForResult(window, 0) else startActivity(window) }.isSuccess) ||
+            // The alias just turned on makes Android forget the remembered launcher: Home asks which one
+            runCatching { startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
         if (!ok) { choosingHome = false; HomeApp.settle(this); Toast.makeText(this, R.string.app_missing, Toast.LENGTH_SHORT).show() }
+    }
+
+    /**
+     * Whether something shows up for [intent]. Many TVs answer Android's home-app screen with an empty stand-in that
+     * closes at once (Xiaomi's Android 9: com.android.tv.settings/.EmptyStubActivity), so nothing could be chosen.
+     */
+    private fun isRealScreen(intent: Intent): Boolean {
+        val info = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo ?: return false
+        return !"${info.packageName}/${info.name}".contains("stub", ignoreCase = true)
     }
 
     // ---- Helpers ----

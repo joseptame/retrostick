@@ -51,6 +51,9 @@ private const val VIEW_SETTING = 12
 private const val BOOT_SETTING = 13
 /** Index of the "Mis logros" card (RetroAchievements account and profile). */
 private const val RA_SETTING = 14
+/** Index of the "Salvapantallas" card (after Enviar informe). */
+private const val SAVER_SETTING = 16
+private const val ANIMATION_SETTING = 17
 private const val PERMISSION_REQUEST = 1
 private const val CONNECT_INPUT = "com.google.android.intent.action.CONNECT_INPUT"
 private const val FLAUNCHER_PACKAGE = "me.efesser.flauncher"
@@ -437,6 +440,8 @@ class MainActivity : Activity() {
         splash.animate().alpha(0f).setDuration(350).withEndAction { splash.visibility = View.GONE }.start()
     }
 
+    private var watchingNetwork = false
+
     override fun onResume() {
         super.onResume()
         // Home during a game (the pad's on Android 11+, the remote's anywhere) lands here: back to the game
@@ -475,6 +480,7 @@ class MainActivity : Activity() {
         reload()
         getSystemService(InputManager::class.java).registerInputDeviceListener(inputListener, main)
         getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(networkCallback)
+        watchingNetwork = true
         DriveSync.addListener(syncListener)
         ShopDownloads.addListener(shopListener)
         DriveCollection.addListener(driveListener)
@@ -503,7 +509,9 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         getSystemService(InputManager::class.java).unregisterInputDeviceListener(inputListener)
-        getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
+        // Not registered when onResume went straight back to the game
+        if (watchingNetwork) getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(networkCallback)
+        watchingNetwork = false
         DriveSync.removeListener(syncListener)
         ShopDownloads.removeListener(shopListener)
         DriveCollection.removeListener(driveListener)
@@ -1196,6 +1204,12 @@ class MainActivity : Activity() {
             },
             // Something wrong on a friend's TV: what it is and how it's set up, to the admin (Report.kt, webapp Stick → Informes)
             Setting("📨", "Enviar informe", "Si algo no va bien") { sendReport() },
+            Setting("🌙", getString(R.string.set_saver), Screensaver.label(Screensaver.minutes(this))) { chooseSaver() },
+            Setting("🎬", getString(R.string.set_animation), LaunchAnimation.label(this)) {
+                LaunchAnimation.toggle(this)
+                settings[ANIMATION_SETTING].subtitle = LaunchAnimation.label(this)
+                renderSettings()
+            },
         )
         settings.forEach { s ->
             val v = layoutInflater.inflate(R.layout.item_setting, settingsGrid, false)
@@ -1204,6 +1218,24 @@ class MainActivity : Activity() {
             settingsGrid.addView(v)
             settingViews += v
         }
+    }
+
+    /** Retro Ajustes → Salvapantallas: how long without touching anything before it starts, or never. */
+    private fun chooseSaver() {
+        val options = Screensaver.OPTIONS
+        android.app.AlertDialog.Builder(this, R.style.Dialog_RetroStick)
+            .setTitle(R.string.set_saver)
+            .setSingleChoiceItems(
+                options.map(Screensaver::label).toTypedArray(), options.indexOf(Screensaver.minutes(this)),
+            ) { dialog, which ->
+                Screensaver.setMinutes(this, options[which])
+                settings[SAVER_SETTING].subtitle = Screensaver.label(options[which])
+                Sounds.play(Sounds.Sound.DONE)
+                renderSettings()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancelar", null)
+            .showForPad()
     }
 
     /** «Enviar informe»: asked first, then sent; its code is shown to tell the admin. */
@@ -1943,7 +1975,8 @@ class MainActivity : Activity() {
         val game = currentGame ?: return openShop()
         if (launching) return
         launching = true
-        keySound = Sounds.Sound.LAUNCH
+        // The animation has its own sound
+        keySound = if (LaunchAnimation.enabled(this)) Sounds.Sound.OPEN else Sounds.Sound.LAUNCH
         // Its saves from Drive first (played on another stick a moment ago)
         DriveSync.launchWithSaves(this, game, resume) { ok ->
             launching = false

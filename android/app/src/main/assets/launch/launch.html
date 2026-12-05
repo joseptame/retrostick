@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<!-- The console animation shown while a game opens (LaunchAnimation.kt). Generated from the mock in
+     https://claude.ai/artifact/1EZ4vgGhcJmzrmAG5vmtzG (section 3). -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+@font-face{font-family:Inter;font-weight:800;src:url(file:///android_res/font/inter_extrabold.ttf)}
+@font-face{font-family:Inter;font-weight:400;src:url(file:///android_res/font/inter_regular.ttf)}
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;color:#efedff;font-family:Inter,sans-serif}
+/* see-through: behind it is the screen it opened from, blurred (LaunchAnimation.kt) */
+body{background:radial-gradient(47vw 65vh at 50% 55%,rgba(60,50,134,.7),rgba(60,50,134,0))}
+#head,#foot{text-shadow:0 .2vw 1.2vw #000}
+#head{position:absolute;left:0;top:5.7vh;width:100%;text-align:center;padding:0 5vw;box-sizing:border-box}
+#head b{display:block;font-size:2.8vw;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#head span{font-size:1.46vw;color:#cfc9f5}
+#con{position:absolute;left:21.9vw;top:17.6vh;width:56.2vw;height:67.2vh}
+#con svg{display:block;width:100%;height:100%;overflow:visible}
+#foot{position:absolute;left:0;bottom:4.4vh;width:100%;text-align:center;font-size:1.35vw;color:#a9a4d0}
+#black{position:absolute;inset:0;background:#000;opacity:0}
+.door,.lid{transform-box:fill-box;transform-origin:50% 0}.lid{transform-origin:50% 50%}.spin{transform-origin:0 0}.on{opacity:0}
+</style>
+</head>
+<body>
+<div id="head"><b id="title"></b><span id="system"></span></div>
+<div id="con"></div>
+<div id="foot">OK · saltar</div>
+<div id="black"></div>
+<script>
+const R=(x,y,w,h,r,f,x2='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${f}" ${x2}/>`
+const C=(x,y,r,f,x2='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" ${x2}/>`
+const E=(x,y,a,b,f,x2='')=>`<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" fill="${f}" ${x2}/>`
+const P=(d,f,x2='')=>`<path d="${d}" fill="${f}" ${x2}/>`
+const T=(x,y,s,f,t,x2='')=>`<text x="${x}" y="${y}" font-family="Inter,sans-serif" font-weight="800" font-size="${s}" fill="${f}" text-anchor="middle" ${x2}>${t}</text>`
+const I=(f,x,y,w,h)=>`<image href="__COVER__" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid slice"/>`
+const grooves=(x,y,w,n,c)=>Array.from({length:n},(_,i)=>R(x,y+i*9,w,4,2,c)).join('')
+function cart(x,y,w,h,body,f,r=12){return R(x,y,w,h,r,body,'stroke="#ffffff30" stroke-width="2"')+grooves(x+22,y+9,w-44,2,'#00000045')+I(f,x+18,y+30,w-36,h*.62)}
+const dpad=(x,y,c)=>R(x-11,y-32,22,64,4,c)+R(x-32,y-11,64,22,4,c)
+const led=(x,y,c)=>C(x,y,6,'#3a1515')+`<g class="on">`+C(x,y,6,c)+C(x,y,16,c,'opacity=".3"')+`</g>`
+function grad(id,a,b){return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`}
+function gbaBody(){
+ const body='M927.0 295.5L929.4 311.0L931.4 326.6L933.4 342.5L935.3 358.6L937.0 375.0L937.4 391.5L934.3 407.3L930.1 422.8L921.6 437.0L907.9 449.1L890.9 459.1L871.4 467.1L851.5 473.8L832.4 479.7L815.8 485.9L800.3 491.9L786.1 497.9L771.9 503.2L759.0 508.8L746.2 513.8L734.1 518.9L721.1 522.5L708.5 525.9L695.5 528.2L683.0 530.3L670.9 532.2L659.4 534.2L648.3 536.1L637.2 537.5L626.3 538.4L615.7 539.5L605.5 540.4L595.5 541.4L585.7 542.3L576.1 543.0L566.7 543.7L557.3 544.1L548.2 544.9L539.1 545.1L530.0 545.3L521.1 545.5L512.3 546.0L503.5 546.4L494.8 546.5L486.0 546.7L477.2 546.5L468.5 546.4L459.6 546.3L450.8 546.2L441.8 546.3L432.7 546.1L423.6 545.8L414.4 545.1L405.1 544.4L395.7 543.6L386.0 542.9L376.0 542.6L366.0 541.6L355.6 540.7L345.2 539.4L334.4 538.2L323.2 536.9L311.8 535.2L299.9 533.7L287.5 532.1L274.8 530.1L261.9 527.6L249.1 524.3L236.3 520.3L223.6 515.7L211.0 510.4L197.7 504.9L183.7 499.4L168.3 494.0L151.3 488.8L133.3 483.1L113.7 477.1L93.8 470.1L74.0 462.0L57.2 451.6L45.5 438.6L39.3 423.6L35.1 407.9L33.6 391.7L34.3 375.1L35.8 358.8L37.6 342.6L39.6 326.7L41.8 311.0L44.2 295.5L46.8 280.2L48.9 264.9L51.2 249.8L53.6 234.7L56.5 219.8L59.9 204.9L63.4 190.1L67.4 175.5L71.0 160.7L74.4 145.7L79.9 131.4L88.0 118.3L102.8 108.6L123.3 102.6L143.9 98.0L162.0 93.1L177.9 87.7L192.2 82.0L205.7 76.5L218.4 71.0L230.4 65.3L242.3 60.1L254.2 55.5L267.2 52.5L280.4 50.5L294.0 49.8L307.2 49.4L320.0 49.4L332.1 49.1L343.6 48.8L354.7 48.6L365.6 48.6L376.0 48.4L386.0 48.1L395.8 47.7L405.5 47.7L414.9 47.7L424.2 47.6L433.3 47.5L442.3 47.7L451.2 47.6L459.9 47.4L468.6 46.9L477.3 46.7L486.0 46.3L494.7 46.5L503.4 46.6L512.1 46.7L521.0 46.8L529.9 46.7L539.0 46.2L548.3 45.8L557.7 45.6L567.2 45.5L577.0 45.5L587.0 45.5L597.3 45.5L607.9 45.5L618.9 45.5L630.5 45.2L642.6 44.9L655.2 44.6L668.1 44.8L681.1 45.8L693.8 47.8L706.4 50.8L718.5 54.8L730.1 59.8L741.9 65.1L754.2 70.4L767.7 75.4L782.1 80.4L798.1 85.0L816.0 89.3L836.3 93.2L857.6 97.9L874.6 106.0L885.5 117.6L891.5 131.7L896.3 146.2L900.3 160.9L904.0 175.6L907.4 190.4L910.7 205.2L913.6 220.1L916.4 235.0L919.4 249.9L922.1 265.0L924.7 280.2Z'
+ const cross='M126 178 H167 Q172 178 172 184 V213 H202 Q208 213 208 219 V251 Q208 257 202 257 H172 V290 Q172 296 167 296 H126 Q121 296 121 290 V257 H92 Q86 257 86 251 V219 Q86 213 92 213 H121 V184 Q121 178 126 178Z'
+ const arrows=P('M147 188 l10 13 h-20Z M147 286 l-10 -13 h20Z M96 235 l13 -10 v20Z M198 235 l-13 10 v-20Z','#9b9db2')
+ const key=(x,y,t)=>C(x,y,37,'#1d1250','opacity=".45"')+C(x,y+4,30,'#00000060')+C(x,y,29,'url(#gbaKey)','stroke="#85869c" stroke-width="2"')+T(x,y+10,28,'#9b9db2',t)
+ const pill=(y,t)=>P(`M132 ${y} L194 ${y+18}`,'none','stroke="#251a58" stroke-width="40" stroke-linecap="round"')+`<g transform="rotate(16 142 ${y+4})">`+T(142,y+9,15,'#9c8fd6',t)+'</g>'+C(196,y+22,16,'#00000060')+C(196,y+19,15,'url(#gbaKey)','stroke="#85869c" stroke-width="2"')
+ return '<g transform="translate(23.5 59) scale(.61)">'+grad('gbaG','#58479f','#35266f')+grad('gbaKey','#f4f5fa','#bfc1d2')
+ +'<clipPath id="gbaCut"><path d="'+body+'"/></clipPath>'
+ +P(body,'url(#gbaG)')
+ +'<g clip-path="url(#gbaCut)">'+[0,1].map(i=>`<g${i?' transform="translate(970 0) scale(-1 1)"':''}>`+P('M0 0 H238 V72 Q176 100 112 115 Q74 130 52 182 H0Z','#d9dbea','stroke="#241851" stroke-width="4"')+'</g>').join('')+'</g>'
+ +P(body,'none','stroke="#8e7ed2" stroke-width="3"')
+ +R(427,56,106,21,10.5,'#3d2d80','stroke="#8e7ed2" stroke-width="2"')+T(480,72,16,'#b8acec','Nintendo')
+ +P('M258 87 H692 Q718 87 721 114 L729 405 Q731 440 701 452 Q600 482 480 482 Q356 482 258 452 Q228 440 229 408 L236 114 Q238 87 258 87Z','#15141b','stroke="#251a58" stroke-width="6"')
+ +R(277,107,409,279,4,'#4a5043')
+ +'<g class="on"><image href="__SHOT__" x="277" y="107" width="409" height="279" preserveAspectRatio="xMidYMid slice"/></g>'
+ +P('M277 107 H440 L316 386 H277Z','#ffffff','opacity=".055"')
+ +T(480,444,31,'#f4f4fa','GAME BOY <tspan font-style="italic" font-size="25">ADVANCE</tspan>','textLength="264" lengthAdjust="spacingAndGlyphs"')
+ +P(cross,'none','stroke="#251a58" stroke-width="14" stroke-linejoin="round"')+P(cross,'#00000055','transform="translate(0 6)"')+P(cross,'url(#gbaKey)','stroke="#85869c" stroke-width="2"')+arrows+C(147,235,14,'#cfd0de','stroke="#a3a5b9" stroke-width="2"')
+ +pill(342,'START')+pill(393,'SELECT')
+ +key(775,245,'B')+key(857,215,'A')
+ +[0,1,2,3,4].map(k=>P(`M756 ${348+k*15.5} L855 ${327+k*17}`,'none','stroke="#1c1149" stroke-width="8" stroke-linecap="round"')).join('')
+ +led(767,116,'#34d058').replace(/r="6"/g,'r="10"').replace(/r="16"/g,'r="24"')+T(822,122,17,'#c9bff2','POWER')
+ +'</g>'
+}
+// POWER and OPEN: a shallow groove, a flat cap and small pale print, as on the console
+function bigButton(x,y,cls,mark){
+ return E(x,y+2,36,31,'#e6e8e4')+E(x,y,35.5,30.5,'#abaca9')
+ +`<g class="${cls}">`+E(x,y+1,33,28,'#b4b5b2')+E(x,y-.5,33,28,'url(#psB)')
+ +P(`M${x-25} ${y-13} Q${x} ${y-34} ${x+25} ${y-13}`,'none','stroke="#ffffff" stroke-width="1.2" stroke-linecap="round" opacity=".6"')
+ +`<g opacity=".72">${mark}</g></g>`
+}
+function powerMark(x,y){const c='#4a9f92',l=`stroke="${c}" stroke-width="1.7" stroke-linecap="round"`
+ return P(`M${x-3.6} ${y-9.5} A5.6 5.6 0 1 0 ${x+3.6} ${y-9.5}`,'none',l)+P(`M${x} ${y-12.5} V${y-5.5}`,'none',l)
+ +T(x,y+9,7.5,c,'POWER','letter-spacing=".5"')
+}
+function openMark(x,y){const c='#5183bd'
+ return P(`M${x} ${y-12} L${x+7} ${y-4.5} H${x-7}Z`,c,`stroke="${c}" stroke-width="1.2" stroke-linejoin="round"`)
+ +R(x-7.5,y-2,15,2.4,1,c)+T(x,y+10,7.5,c,'OPEN','letter-spacing=".5"')
+}
+function psxBody(){
+ const ink='#5d5e5c'
+ const deck='M110 79 Q112 71 124 71 H520 Q534 71 537 80 L598 312 Q602 322 590 322 H50 Q38 322 42 312Z'
+ const button=(x,y,a,b)=>E(x,y+3,a+4,b+4,'#8b8c89')+E(x,y,a,b,'url(#psL)','stroke="#80817e" stroke-width="2"')+E(x,y-2,a-7,b-7,'none','stroke="#ffffff80" stroke-width="1.5"')
+ const port=(x,n)=>T(x,338,11,ink,n)+R(x-36,342,72,6,2,'#6f706d')+R(x-43,353,86,22,6,'#8d8e8b')+R(x-38,357,76,14,4,'#1d1d1f')+[0,1,2,3,4,5,6,7,8].map(i=>R(x-33+i*8,362,3,4,1,'#8f9092')).join('')
+ return '<radialGradient id="psB" cx=".4" cy=".3" r=".85"><stop offset="0" stop-color="#eceeea"/><stop offset=".65" stop-color="#d0d1ce"/><stop offset="1" stop-color="#b4b5b2"/></radialGradient>'+grad('psT','#d9dad7','#c6c7c4')+grad('psF','#bdbebb','#999a97')+grad('psL','#e1e2df','#c3c4c1')
+ +P('M42 316 H598 L594 372 Q592 386 576 386 H64 Q48 386 46 372Z','url(#psF)','stroke="#85868a" stroke-width="1.5"')
+ +P(deck,'url(#psT)','stroke="#f1f2ef" stroke-width="2"')
+ +P('M188 321 H452 L450 380 Q448 390 436 390 H204 Q192 390 190 380Z','url(#psF)','stroke="#7f807d" stroke-width="2"')
+ +P('M180 72 L190 120 M460 72 L450 120 M186 262 L188 321 M454 262 L452 321','none','stroke="#8e8f8c" stroke-width="2.5"')
+ +P('M183 72 L193 120 M463 72 L453 120 M189 262 L191 321 M457 262 L455 321','none','stroke="#ffffffa0" stroke-width="1.2"')
+ +E(320,193,146,103,'#9a9b98')+E(320,195,136,95,'#4d4e4c')+E(320,195,22,16,'#1c1c1e')
+ +button(128,214,16,12)+T(128,217,7,ink,'RESET')
+ +bigButton(116,269,'bpower',powerMark(116,269))+bigButton(510,268,'bopen',openMark(510,268))
+ +port(250,'1')+port(390,'2')
+}
+function n64Cart(){
+ const shell='M221 282 V164 Q221 151 235 148 L262 142 V138 Q320 131 378 138 V142 L405 148 Q419 151 419 164 V282Z'
+ return grad('n64C','#a9aab0','#86878d')+P(shell,'url(#n64C)','stroke="#c9cad0" stroke-width="1.5"')
+ +P('M221 282 V164 Q221 151 235 148 L262 142 V282Z','#000','opacity=".07"')+P('M378 142 L405 148 Q419 151 419 164 V282 H378Z','#000','opacity=".13"')
+ +P('M262 139 V282 M378 139 V282','none','stroke="#5c5d63" stroke-width="2.5"')+P('M265 141 V282 M381 143 V282','none','stroke="#ffffff55" stroke-width="1.2"')
+ +P('M267 144 Q320 138 373 144','none','stroke="#00000030" stroke-width="2"')
+ +R(267,149,106,76,7,'#6f7076')+R(269,151,102,72,5,'#222')
+ +'<clipPath id="n64label"><rect x="270" y="152" width="100" height="70" rx="4"/></clipPath><g clip-path="url(#n64label)"><image href="__COVER__" x="270" y="152" width="100" height="70" preserveAspectRatio="xMidYMid slice"/></g>'
+}
+function n64Body(){
+ const top='M170 206 Q180 199 198 199 H442 Q460 199 470 206 L522 224 L570 281 Q580 297 556 303 Q520 311 480 307 C450 301 430 283 394 282 H246 C210 283 190 301 160 307 Q120 311 84 303 Q60 297 70 281 L118 224Z'
+ const front='M68 292 Q90 310 160 307 C190 301 210 283 246 282 H394 C430 283 450 301 480 307 Q550 310 572 292 L574 340 Q574 358 554 362 L498 374 H142 L86 362 Q66 358 66 340Z'
+ const end=P('M40 308 Q40 291 62 293 L122 314 V366 Q80 374 52 362 Q40 355 40 342Z','url(#n64F)','stroke="#4c4c54" stroke-width="2"')+P('M54 366 Q86 376 120 370 V379 Q116 391 88 389 Q56 385 54 374Z','#141417')+P('M42 345 Q70 366 122 362','none','stroke="#0c0c0e" stroke-width="3"')
+ const port=x=>E(x,339,26,22,'#a9a9af','stroke="#d4d4d9" stroke-width="2"')+P(`M${x-18} 330 Q${x} 325 ${x+18} 330 Q${x+19} 354 ${x} 354 Q${x-19} 354 ${x-18} 330Z`,'#cfcfd4','stroke="#4a4a51" stroke-width="2.5"')+[-9,0,9].map(d=>C(x+d,341,3.2,'#121214')).join('')
+ return grad('n64T','#46464d','#2f2f35')+grad('n64F','#303036','#1a1a1e')+'<clipPath id="n64slot"><rect x="0" y="-300" width="640" height="529"/></clipPath>'
+ +end+`<g transform="translate(640 0) scale(-1 1)">${end}</g>`
+ +P(front,'url(#n64F)','stroke="#45454d" stroke-width="2"')+P(top,'url(#n64T)','stroke="#66666f" stroke-width="2"')
+ +P('M206 214 Q212 208 226 208 H414 Q428 208 434 214 L443 232 Q430 241 414 241 H226 Q210 241 197 232Z','#101012','stroke="#4e4e56" stroke-width="2"')
+ +R(247,244,146,33,10,'#28282d','stroke="#101012" stroke-width="2.5"')+R(307,243,26,5,2,'#101012')+T(320,270,7,'#7c7c85','MEMORY EXPANSION','letter-spacing="1"')
+ +`<g transform="rotate(-20 172 268)">`+E(172,269,27,14,'#17171a')+R(150,259,36,15,7,'#0b0b0d','stroke="#55555e" stroke-width="1.5"')+R(155,261,24,5,2,'#3c3c44')+`</g>`
+ +`<g transform="rotate(20 468 268)">`+E(468,269,27,14,'#17171a')+R(446,259,44,18,9,'#0d0d10','stroke="#55555e" stroke-width="1.5"')+T(468,271,8,'#a4a4ad','RESET')+`</g>`
+ +R(260,288,120,50,13,'#060608','stroke="#2e2e35" stroke-width="2"')+T(320,303,13,'#f4f4f6','NINTENDO<tspan font-size="8" dy="-4">64</tspan>')
+ +`<g transform="translate(309.1 308.3) scale(1.2)"><path fill="#f7c51e" stroke="#f7c51e" stroke-width="0.35" stroke-linejoin="round" d="M11.66,1.90 L9.06,3.40 L6.46,1.90 L9.06,0.40 Z"/><path fill="#2aa84a" stroke="#2aa84a" stroke-width="0.35" stroke-linejoin="round" d="M9.06,15.40 L11.66,13.90 L11.66,1.90 L9.06,3.40 Z"/><path fill="#2aa84a" stroke="#2aa84a" stroke-width="0.35" stroke-linejoin="round" d="M9.06,3.40 L9.06,15.40 L6.46,13.90 L6.46,1.90 Z"/><path fill="#f7c51e" stroke="#f7c51e" stroke-width="0.35" stroke-linejoin="round" d="M17.72,5.40 L15.12,6.90 L12.52,5.40 L15.12,3.90 Z"/><path fill="#f7c51e" stroke="#f7c51e" stroke-width="0.35" stroke-linejoin="round" d="M0.40,5.40 L3.00,6.90 L5.60,5.40 L3.00,3.90 Z"/><path fill="#f7c51e" stroke="#f7c51e" stroke-width="0.35" stroke-linejoin="round" d="M0.40,5.40 L3.00,6.90 L5.60,5.40 L3.00,3.90 Z"/><path fill="#2aa84a" stroke="#2aa84a" stroke-width="0.35" stroke-linejoin="round" d="M15.12,18.90 L17.72,17.40 L17.72,5.40 L15.12,6.90 Z"/><path fill="#2d4bb4" stroke="#2d4bb4" stroke-width="0.35" stroke-linejoin="round" d="M15.12,6.90 L15.12,18.90 L12.52,17.40 L12.52,5.40 Z"/><path fill="#2aa84a" stroke="#2aa84a" stroke-width="0.35" stroke-linejoin="round" d="M3.00,18.90 L0.40,17.40 L0.40,5.40 L3.00,6.90 Z"/><path fill="#2d4bb4" stroke="#2d4bb4" stroke-width="0.35" stroke-linejoin="round" d="M3.00,6.90 L3.00,18.90 L5.60,17.40 L5.60,5.40 Z"/><path fill="#2aa84a" stroke="#2aa84a" stroke-width="0.35" stroke-linejoin="round" d="M9.06,10.40 L11.66,8.90 L17.72,17.40 L15.12,18.90 Z"/><path fill="#e4262c" stroke="#e4262c" stroke-width="0.35" stroke-linejoin="round" d="M15.12,18.90 L9.06,10.40 L6.46,8.90 L12.52,17.40 Z"/><path fill="#2aa84a" stroke="#2aa84a" stroke-width="0.35" stroke-linejoin="round" d="M0.40,5.40 L3.00,6.90 L9.06,22.40 L6.46,20.90 Z"/><path fill="#e4262c" stroke="#e4262c" stroke-width="0.35" stroke-linejoin="round" d="M3.00,6.90 L9.06,22.40 L11.66,20.90 L5.60,5.40 Z"/><path fill="#f7c51e" stroke="#f7c51e" stroke-width="0.35" stroke-linejoin="round" d="M11.66,8.90 L9.06,10.40 L6.46,8.90 L9.06,7.40 Z"/><path fill="#f7c51e" stroke="#f7c51e" stroke-width="0.35" stroke-linejoin="round" d="M9.06,10.40 L11.66,8.90 L9.06,7.40 L6.46,8.90 Z"/><path fill="#f7c51e" stroke="#f7c51e" stroke-width="0.35" stroke-linejoin="round" d="M6.46,8.90 L9.06,10.40 L11.66,8.90 L9.06,7.40 Z"/><path fill="#2aa84a" stroke="#2aa84a" stroke-width="0.35" stroke-linejoin="round" d="M9.06,22.40 L11.66,20.90 L11.66,8.90 L9.06,10.40 Z"/><path fill="#2d4bb4" stroke="#2d4bb4" stroke-width="0.35" stroke-linejoin="round" d="M9.06,10.40 L9.06,22.40 L6.46,20.90 L6.46,8.90 Z"/><path fill="#2aa84a" stroke="#2aa84a" stroke-width="0.35" stroke-linejoin="round" d="M9.06,22.40 L6.46,20.90 L6.46,8.90 L9.06,10.40 Z"/><path fill="#2d4bb4" stroke="#2d4bb4" stroke-width="0.35" stroke-linejoin="round" d="M9.06,10.40 L9.06,22.40 L11.66,20.90 L11.66,8.90 Z"/></g>`
+ +[170,235,405,470].map(port).join('')
+ +E(320,354,16,4.5,'#4a1416')+'<g class="on">'+E(320,354,16,4.5,'#ff3b30')+E(320,354,24,10,'#ff3b30','opacity=".28"')+'</g>'
+}
+function neoBody(){
+ const gold='#d9bd7a',grey='#c3c6d4'
+ const serif=(x,y,size,t,more='')=>`<text x="${x}" y="${y}" font-family="Georgia,serif" font-weight="700" font-size="${size}" fill="${gold}" text-anchor="middle" ${more}>${t}</text>`
+ const port=x=>R(x,362,50,15,3,'#040406','stroke="#3b3e50" stroke-width="1.5"')+[0,1,2,3,4,5,6].map(i=>R(x+8+i*5,367,2.5,5,1,'#6d7088')).join('')
+ return grad('neoT','#2c2f40','#12131b')+grad('neoF','#171822','#08080c')+'<clipPath id="neoslot"><rect x="0" y="-300" width="640" height="483"/></clipPath>'
+ +P('M32 347 H608 L604 379 Q602 388 590 388 H50 Q38 388 36 379Z','url(#neoF)','stroke="#2b2e3e" stroke-width="2"')
+ +P('M108 156 Q111 149 121 149 H519 Q529 149 532 156 L608 342 Q612 350 600 350 H40 Q28 350 32 342Z','url(#neoT)','stroke="#4a4e68" stroke-width="2"')
+ +R(212,137,216,28,4,'#101119','stroke="#3a3d52" stroke-width="1.5"')+[226,292,358].map(x=>grooves(x,143,56,3,'#02020499')+R(x,141,56,1.5,0,'#4a4e68')).join('')
+ +P('M178 165 H462 Q474 165 481 177 L531 257 Q537 269 522 263 Q480 244 430 244 H210 Q160 244 118 263 Q103 269 109 257 L159 177 Q166 165 178 165Z','#0c0d13','stroke="#484c66" stroke-width="2"')
+ +P('M194 190 H446 L478 233 Q444 224 410 224 H230 Q196 224 162 233Z','#1d1f2d')
+ +R(184,171,272,20,8,'#030305')
+ +T(133,170,12,grey,'SNK')
+ +C(142,272,25,'#06070a','stroke="#565a74" stroke-width="2.5"')+C(142,269,16,'#242736','stroke="#080910" stroke-width="3"')+E(137,263,7,4,'#ffffff30')+T(100,300,8,grey,'RESET')
+ +serif(320,292,32,'NEO·GEO','textLength="150" lengthAdjust="spacingAndGlyphs"')+serif(320,308,8,'ADVANCED ENTERTAINMENT SYSTEM','textLength="150" lengthAdjust="spacingAndGlyphs"')
+ +T(94,328,8,grey,'POWER')+T(94,339,8,grey,'ON·OFF')+T(530,334,8,grey,'MEMORY CARD IN')+P('M525 339 H535 L530 346Z',grey)
+ +R(66,361,28,18,3,'#030305','stroke="#3b3e50" stroke-width="1.5"')+[0,1,2,3].map(i=>R(71+i*5,364,2.5,12,1,'#4c5068')).join('')
+ +port(188)+C(278,369,6,'#030305','stroke="#6d7088" stroke-width="2"')+R(318,367,50,5,2,'#030305')+R(338,362,9,15,2,'#3b3e50')+port(398)
+ +R(478,366,104,9,3,'#030305','stroke="#3b3e50"')
+ +led(56,330,'#ff3b30')
+}
+function nesBody(){
+ const black='#242426',red='#c0151d'
+ const base='M70 312 H570 V322 L538 383 Q534 390 524 390 H116 Q106 390 102 383 L70 322Z'
+ // The black band: panels at the back and the front of the lid, slats between them
+ const across=(y,h,fill)=>{const at=v=>{const k=.84+.16*(v-118)/119;return [320+(421-320)*k,320+(501-320)*k]},[a,b]=at(y),[c,d]=at(y+h);return P(`M${a} ${y} H${b} L${d} ${y+h} H${c}Z`,fill)}
+ const port=x=>P(`M${x-16} 330 H${x+7} L${x+16} 340 V365 Q${x+16} 374 ${x+7} 374 H${x-16}Z`,'#0b0b0c','stroke="#55555a" stroke-width="2"')+[[-7,338],[-7,347],[-7,356],[-7,365],[4,343],[4,352],[4,361]].map(([d,y])=>C(x+d,y,3.4,'#3c3c41')).join('')
+ const button=(x,t)=>R(x-3,333,58,31,3,'#222225')+R(x,334,52,25,2,'#6a6a6e','stroke="#8b8b8f" stroke-width="1"')+R(x,356,52,4,1,'#3d3d41')+T(x+26,350,9,red,t,'letter-spacing=".5"')
+ return grad('nesT','#8d8b88','#7c7a78')+grad('nesF','#8a8885','#767573')+grad('nesB','#5f5f62','#48484b')
+ +P('M114 123 Q116 118 124 118 H516 Q524 118 526 123 L570 237 H70Z','url(#nesT)','stroke="#aaa8a4" stroke-width="1.5"')
+ +R(70,237,500,73,3,'url(#nesF)')+P('M71 238 H569','none','stroke="#b4b2ae" stroke-width="2"')
+ +P(base,'url(#nesB)')+R(70,309,500,4,0,'#2b2b2d')
+ +across(118,119,black)+across(119,12,'#38383a')+across(133,12,'#38383a')
+ +Array.from({length:9},(_,i)=>across(148+i*6.4,3.6,'#77757380')).join('')
+ +across(208,12,'#38383a')+across(222,14,'#38383a')
+ +R(421,238,80,72,0,black)+R(424,241,74,20,3,'#37373a')+R(424,264,74,20,3,'#37373a')+R(424,287,74,20,3,'#37373a')
+ +R(421,313,80,77,0,black)+T(442,324,9,red,'1')+T(481,324,9,red,'2')+port(442)+port(481)
+ +P('M134 315 V388 M296 315 V388','none','stroke="#00000045" stroke-width="1.5"')
+ +button(174,'POWER').replace(/^/,'<g class="bpower">')+'</g>'+button(235,'RESET')
+ +R(146,340,16,16,2,'#3a1515','stroke="#222225" stroke-width="2"')+'<g class="on">'+R(146,340,16,16,2,'#ff2a1f')+R(140,334,28,28,6,'#ff2a1f','opacity=".28"')+'</g>'
+ // Under the door
+ +P('M150 218 Q150 212 157 212 H420 V300 H150Z','#0f0f11')+R(168,244,234,52,3,'#1d1d20')
+}
+function nesDoor(){
+ const red='#b3121c'
+ const word=(y,size,t,len,more='')=>`<text x="172" y="${y}" font-family="Georgia,serif" font-weight="700" font-size="${size}" fill="${red}" textLength="${len}" lengthAdjust="spacingAndGlyphs" ${more}>${t}</text>`
+ return '<g class="door" style="transform-box:fill-box;transform-origin:50% 0">'
+ +P('M150 219 Q150 212 157 212 H420 V300 H150Z','url(#nesF)','stroke="#3f3e3d" stroke-width="2.5"')+P('M151 237 H419','none','stroke="#b4b2ae" stroke-width="2"')
+ +word(264,22,'Nintendo',92,'font-style="italic"')
+ +`<text x="172" y="280" font-family="Inter,sans-serif" font-weight="800" font-size="10" fill="${red}" textLength="176" lengthAdjust="spacingAndGlyphs">ENTERTAINMENT SYSTEM™</text>`
+ +R(270,291,56,7,3,'#8f8d8a','stroke="#4c4b49" stroke-width="1"')+'</g>'
+}
+function snesCart(){
+ return P('M225 192 V84 Q225 67 246 64 L268 61 H372 L394 64 Q415 67 415 84 V192Z','#b9b7b2','stroke="#dedcd7" stroke-width="1.5"')
+ +P('M243 68 V192 M397 68 V192','none','stroke="#86847f" stroke-width="2.5"')+grooves(266,66,108,1,'#00000035')
+ +R(250,73,140,66,5,'#86847f')+I('snes-19',253,76,134,60)
+}
+function snesBody(){
+ const ink='#17171a',pale='#dcdddd'
+ const top='M174 22 H466 Q480 22 481 36 L502 340 Q503 356 486 356 H154 Q137 356 138 340 L159 36 Q160 22 174 22Z'
+ const column='M188 28 H452 Q463 28 464 39 L480 258 Q481 272 466 272 H174 Q159 272 160 258 L176 39 Q177 28 188 28Z'
+ const dots=[[431,68,'#2f5fc0'],[444,78,'#cf322d'],[431,88,'#e8b21c'],[418,78,'#2d9456']].map(([x,y,c])=>E(x,y,8,6.5,c)).join('')
+ return grad('snT','#c9c7c2','#bdbbb6')+grad('snF','#a9a7a2','#85837f')+grad('snD','#6f7274','#7c7f81')
+ +P('M138 340 H502 V370 Q502 392 478 392 H162 Q138 392 138 370Z','url(#snF)','stroke="#6f6d69" stroke-width="1.5"')
+ +R(184,364,82,28,5,'#2a2b2e')+R(193,372,64,13,6,'#0f1012')+R(374,364,82,28,5,'#2a2b2e')+R(383,372,64,13,6,'#0f1012')
+ +P(top,'url(#snT)','stroke="#e8e6e1" stroke-width="2"')
+ +P(column,'url(#snD)','stroke="#56595b" stroke-width="2"')
+ // The raised ledge round the slot, and the step in front of it
+ +P('M199 108 H441 L451 166 H189Z','#66696b','stroke="#8d9092" stroke-width="1.5"')+R(211,126,218,25,11,'#4a4c4e')+R(215,129,210,19,9,'#141517')
+ +P('M169 180 H471','none','stroke="#54575a" stroke-width="3"')+P('M169 183 H471','none','stroke="#94979900" stroke-width="1"')+P('M169 182.5 H471','none','stroke="#919496" stroke-width="1.2"')
+ +E(431,78,25,21,'#a9abac')+dots
+ // POWER, EJECT, RESET
+ +R(204,205,50,52,5,'#111214','stroke="#4b4d50" stroke-width="1.5"')+'<g class="spow">'+R(209,217,40,24,3,'#2c2d31','stroke="#55575c" stroke-width="1"')+grooves(215,223,28,2,'#5b5d62')+'</g>'+T(229,252,8,pale,'POWER')
+ +R(268,204,106,54,6,'#45484a')+R(272,207,98,46,4,'#5d6062','stroke="#85888a" stroke-width="1"')+T(321,244,10,'#d3d5d6','EJECT','letter-spacing=".8"')
+ +R(394,207,50,48,5,'#111214','stroke="#4b4d50" stroke-width="1.5"')+R(399,212,40,26,3,'#2c2d31')+T(419,250,8,pale,'RESET')
+ // The name, in black on the pale front part
+ +R(194,287,58,15,7.5,'none',`stroke="${ink}" stroke-width="1.5"`)+T(223,298,9.5,ink,'Nintendo')
+ +T(246,322,18,ink,'SUPER NINTENDO','font-style="italic" textLength="128" lengthAdjust="spacingAndGlyphs"')
+ +T(246,335,7.5,ink,'ENTERTAINMENT SYSTEM','textLength="124" lengthAdjust="spacingAndGlyphs"')
+ +'<clipPath id="snesSlot"><rect x="0" y="-300" width="640" height="439"/></clipPath>'
+}
+// Drawn in the picture's own coordinates (800 x 800)
+function mdBody(){
+ const white='#e9e9ec',red='#c8342c'
+ const lab=(x,y,size,t,more='')=>T(x,y,size,white,t,more)
+ const rule=(x,y,w)=>R(x,y,w,1.5,0,'#8b8b92')
+ const port=x=>P(`M${x-33} 607 H${x+33} L${x+26} 626 H${x-26}Z`,'#030304','stroke="#4a4a52" stroke-width="2"')
+ return '<g transform="translate(36.5 -60.5) scale(.709)">'+grad('mdT','#2a2a30','#161619')+grad('mdF','#1c1c20','#0b0b0d')
+ +P('M5 566 Q8 590 40 590 H770 Q795 590 795 566 L788 604 Q786 626 760 628 H40 Q12 626 10 604Z','url(#mdF)','stroke="#45454d" stroke-width="2"')
+ +P('M104 182 H702 Q716 182 720 196 L795 545 Q800 590 755 590 Q400 602 45 590 Q0 590 6 545 L88 196 Q91 182 104 182Z','url(#mdT)','stroke="#585862" stroke-width="2.5"')
+ // Vents on the left shoulder
+ +Array.from({length:19},(_,i)=>{const y=198+i*9.4,l=95-i*2.2,r=206-i*1.9;return P(`M${l} ${y} L${r} ${y+2}`,'none','stroke="#050506" stroke-width="4.5"')+P(`M${l} ${y+3.5} L${r} ${y+5.5}`,'none','stroke="#4c4c55" stroke-width="1.2"')}).join('')
+ // The round deck with the slot, the 16-BIT plate and the pilot's pale tab
+ +E(462,333,209,165,'#0c0c0e','stroke="#55555e" stroke-width="2.5"')+E(462,331,196,153,'url(#mdT)','stroke="#3a3a42" stroke-width="2"')
+ +P('M304 270 L330 232 H606 L634 270Z','#131316','stroke="#44444d" stroke-width="2"')+R(330,240,280,26,5,'#030304')
+ +P('M408 322 H570 V462 Q489 490 408 462Z','#0a0a0c','stroke="#34343b" stroke-width="2"')+P('M414 326 H500 L452 430 H414Z','#ffffff','opacity=".05"')
+ +T(489,392,29,'#ecd993','16-BIT','textLength="104" lengthAdjust="spacingAndGlyphs"')
+ +P('M410 432 H568 V462 Q489 488 410 462Z','#ece7d6')+T(449,461,12,'#222226','POWER')+T(536,461,13,'#222226','ON')+rule(499,456,16).replace('#8b8b92','#222226')
+ // Volume, power and reset
+ +R(106,426,40,116,5,'#050506','stroke="#4a4a52" stroke-width="2"')+R(110,458,32,50,5,'#222228','stroke="#5a5a64" stroke-width="1.5"')+R(110,481,32,4,0,red)
+ +lab(92,442,12,'10')+lab(94,466,12,'5')+lab(94,492,12,'0')+P('M84 557 v-5 a8 8 0 0 1 16 0 v5','none',`stroke="${white}" stroke-width="2.5"`)+R(82,553,5,9,1,white)+R(97,553,5,9,1,white)+lab(132,561,11,'VOLUME')
+ +R(178,426,74,30,5,'#050506','stroke="#4a4a52" stroke-width="2"')+'<g class="mpow">'+R(212,423,28,36,6,'#26262c','stroke="#5a5a64" stroke-width="1.5"')+R(223,425,6,32,2,red)+'</g>'
+ +lab(181,468,12,'ON')+lab(207,468,12,'II')+lab(238,468,12,'OFF')+rule(174,474,70)+lab(209,487,12,'POWER')
+ +R(174,509,70,36,5,'#050506')+R(178,513,62,27,3,'#e6e1cf')+Array.from({length:18},(_,i)=>C(186+i%6*9,520+Math.floor(i/6)*7,2,'#a9a493')).join('')+rule(176,551,68)+lab(210,565,12,'RESET')
+ +lab(622,570,17,'MEGA DRIVE','font-style="italic" textLength="118" lengthAdjust="spacingAndGlyphs"')
+ +T(724,571,25,'#e8ecf8','SEGA','textLength="60" lengthAdjust="spacingAndGlyphs" stroke="#3a5fae" stroke-width="2.5" paint-order="stroke"')
+ +C(158,611,9,'#030304','stroke="#b79a4a" stroke-width="3"')+port(567)+port(660)+'</g>'
+ +'<clipPath id="mdSlot"><rect x="0" y="-300" width="640" height="419"/></clipPath>'
+}
+function smsBody(){
+ const white='#ededf0',red='#c81f27',line='#f3d9da'
+ const small=(x,y,size,t,more='')=>T(x,y,size,white,t,more)
+ const box=(x,y,w,h,t)=>R(x,y,w,h,2,'none',`stroke="${line}" stroke-width="1.5"`)+T(x+w/2,y+h/2+3,7,white,t)
+ const wire=d=>P(d,'none',`stroke="${line}" stroke-width="1.5"`)
+ const deck='M98 136 H542 Q554 136 557 146 L596 292 Q600 306 584 306 H56 Q40 306 44 292 L83 146 Q86 136 98 136Z'
+ return E(320,371,255,12,'#000','opacity=".45"')+grad('smsT','#2d2d33','#141417')+grad('smsF','#1b1b1f','#09090b')+grad('smsR','#d2252d','#aa161d')
+ +P('M44 296 H596 L590 350 Q588 368 568 368 H72 Q52 368 50 350Z','url(#smsF)','stroke="#45454d" stroke-width="1.5"')
+ +P(deck,'url(#smsT)','stroke="#62626c" stroke-width="2"')
+ +P('M100 140 H300 L150 300 H52 L88 150Z','#ffffff','opacity=".035"')
+ // The name on the back left, and the POWER push button in front
+ +small(143,180,22,'SEGA','textLength="62" lengthAdjust="spacingAndGlyphs"')+small(253,179,11,'MASTER SYSTEM / Power Base','textLength="144" lengthAdjust="spacingAndGlyphs"')
+ +P('M92 200 H318 M88 214 H318','none','stroke="#050506" stroke-width="3"')
+ +R(82,255,56,24,4,'#050506')+'<g class="mspow">'+R(86,256,48,18,3,'url(#smsR)','stroke="#ef6a70" stroke-width="1"')+'</g>'+small(110,294,9,'POWER')
+ // The red panel: cartridge input, RESET, PAUSE and its diagram
+ +P('M338 146 H530 L566 296 H322Z','url(#smsR)','stroke="#ef5a62" stroke-width="1.5"')
+ +P('M368 132 H502 L510 164 H360Z','#1c1c21','stroke="#55555e" stroke-width="1.5"')+R(380,141,110,11,4,'#050506')
+ +small(435,180,9,'CARTRIDGE INPUT ▲','letter-spacing=".5"')
+ +R(358,188,70,17,3,'#111114','stroke="#4a4a52"')+R(444,188,70,17,3,'#111114','stroke="#4a4a52"')+small(393,217,8,'RESET')+small(479,217,8,'PAUSE')
+ +box(348,232,78,44,'')+P('M356 268 L418 240 V268Z',line)+T(368,245,7,white,'OFF')+T(406,276,7,white,'ON')+T(387,230,7,white,'POWER')
+ +box(446,230,60,15,'CONTROL 1')+box(446,263,60,15,'CONTROL 2')+box(517,246,30,15,'TV')
+ +wire('M426 254 H436 V237 H446 M436 254 V270 H446 M506 237 H511 V253 H517 M506 270 H511 V253')
+ // The front: the two control ports and the card slot
+ +small(206,320,9,'CONTROL 1')+small(298,320,9,'CONTROL 2')
+ +[206,298].map(x=>P(`M${x-33} 329 H${x+33} L${x+27} 348 H${x-27}Z`,'#030304','stroke="#52525a" stroke-width="2"')+R(x-22,336,44,4,1,'#6d6d76')).join('')
+ +P('M360 308 H462 L452 352 H370Z','#08080a','stroke="#45454d" stroke-width="1.5"')+R(376,326,70,6,2,'#000','stroke="#3a3a42"')
+ +small(522,332,9,'◀ CARD INPUT')
+ +'<clipPath id="smsSlot"><rect x="0" y="-300" width="640" height="447"/></clipPath>'
+}
+const CONS=[
+{n:'NES',t:'Super Mario Bros.',f:'nes-18',kind:'front',
+ back:nesBody(),
+ media:R(187,240,196,52,4,'#9a9995','stroke="#d5d4d0" stroke-width="1.5"')+grooves(201,248,168,2,'#00000050')+I('nes-18',213,265,144,29),
+ front:nesDoor()},
+{n:'Super Nintendo',t:"Yoshi's Island",f:'snes-19',kind:'top',clip:'snesSlot',
+ back:snesBody(),
+ media:snesCart(),
+ front:P('M215 139 H425 Q425 148 416 148 H224 Q215 148 215 139Z','#141517')+led(440,318,'#ff3b30')},
+{n:'Game Boy',t:'Pokémon Rojo',f:'gb-1',kind:'top',
+ media:cart(262,108,116,125,'#9d9ba3','gb-1',6),
+ front:P('M215 105 H425 Q437 105 437 118 V372 Q437 405 390 405 H227 Q215 405 215 392Z','#c9c8c2')+R(236,126,180,128,10,'#6e6d7a')+R(262,142,128,98,2,'#8bac0f')+`<g class="on" style="isolation:isolate">`+R(262,142,128,98,2,'#fff')+'<filter id="gbGrey"><feColorMatrix type="saturate" values="0"/></filter><image href="__SHOT__" x="262" y="142" width="128" height="98" preserveAspectRatio="xMidYMid slice" filter="url(#gbGrey)"/>'+R(262,142,128,98,2,'#9bbc0f','style="mix-blend-mode:multiply"')+`</g>`+led(249,184,'#ff3b30')+T(283,280,18,'#2b2f77','GAME BOY')+dpad(263,325,'#26262b')+C(394,312,17,'#8a1e4c')+C(356,330,17,'#8a1e4c')+R(285,368,32,9,4,'#7d7c82','transform="rotate(-25 301 372)"')+R(330,368,32,9,4,'#7d7c82','transform="rotate(-25 346 372)"')},
+{n:'Game Boy Color',t:"Link's Awakening DX",f:'gbc-2',kind:'top',
+ media:cart(262,108,116,125,'#2c2b31','gbc-2',6),
+ front:P('M218 105 H422 Q436 105 436 120 V360 Q436 408 320 408 Q204 408 204 360 V120 Q204 105 218 105Z','#6b3fa8')+R(226,122,188,148,14,'#17151d')+R(255,136,130,104,2,'#4a5442')+`<g class="on">`+'<image href="__SHOT__" x="255" y="136" width="130" height="104" preserveAspectRatio="xMidYMid slice"/>'+`</g>`+led(240,172,'#ff3b30')+T(320,260,15,'#e9e6f5','GAME BOY COLOR')+dpad(260,322,'#232128')+C(392,312,18,'#232128')+C(356,336,18,'#232128')+C(305,378,6,'#232128')+C(335,378,6,'#232128')},
+{n:'Game Boy Advance',t:'The Minish Cap',f:'gba-10',kind:'top',
+ media:cart(235,80,170,104,'#55535c','gba-10',8),
+ front:gbaBody()},
+{n:'Mega Drive',t:'Sonic the Hedgehog',f:'md-27',kind:'top',clip:'mdSlot',
+ back:mdBody(),
+ media:P('M276 182 V62 Q276 52 288 50 Q366 40 444 50 Q456 52 456 62 V182Z','#222228','stroke="#6a6a74" stroke-width="1.5"')+R(292,60,148,72,4,'#4a4a52')+I('md-27',295,63,142,66),
+ front:'<g transform="translate(36.5 -60.5) scale(.709)">'+R(330,252,280,14,4,'#030304')+P('M332 266 H608','none','stroke="#4a4a52" stroke-width="2"')+led(490,457,'#ff3b30')+'</g>'},
+{n:'Master System',flat:1,t:'Alex Kidd in Miracle World',f:'sms-28',kind:'top',clip:'smsSlot',
+ back:smsBody(),
+ media:cart(381,58,108,152,'#1d1d22','sms-28',7),
+ front:R(380,143,110,8,3,'#050506','stroke="#4a4a52" stroke-width="1"')+led(160,267,'#ff3b30')},
+{n:'Nintendo 64',t:'Super Mario 64',f:'n64-24',kind:'top',clip:'n64slot',
+ back:n64Body(),
+ media:n64Cart(),
+ front:P('M200 231 Q212 227 228 227 H412 Q428 227 440 231 L441 237 Q428 240 414 240 H226 Q212 240 199 237Z','#222226')},
+{n:'Neo Geo',t:'Metal Slug',f:'neogeo-26',kind:'top',clip:'neoslot',
+ back:neoBody(),
+ media:cart(195,86,250,154,'#17171b','neogeo-26',8),
+ front:R(186,181,268,10,5,'#262939')+R(192,181,256,2,1,'#5b607c'),
+},
+{n:'PlayStation',t:'Crash Bash',f:'psx-20',kind:'disc',
+ back:psxBody(),
+ media:`<g transform="translate(320 193) scale(1 .72)"><g class="spin">`+`<clipPath id="dc"><circle r="128"/></clipPath>`+C(0,0,133,'#d7d9e4')+`<g clip-path="url(#dc)">`+I('psx-20',-128,-128,256,256)+`</g>`+C(0,0,32,'#d7d9e4','opacity=".85"')+C(0,0,15,'#2a2a2e')+`</g></g>`,
+ front:'<clipPath id="psWell"><ellipse cx="320" cy="195" rx="136" ry="95"/></clipPath>'
+ +'<g class="under" style="transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0)">'+E(320,-13,146,103,'#b4b5b2','stroke="#80817e" stroke-width="4"')+E(320,-13,128,88,'#9c9d9a')+E(320,-13,40,28,'#6e6f6c','stroke="#c9cac7" stroke-width="5"')+'</g>'
+ +`<g class="lid" style="transform-box:fill-box;transform-origin:50% 0">`+E(320,196,147,104,'#00000035')+E(320,193,146,103,'url(#psL)','stroke="#8e8f8c" stroke-width="3"')+E(320,193,138,96,'none','stroke="#ffffff90" stroke-width="1.5"')+T(320,141,17,'#3c3d3e','SONY','letter-spacing="2"')+'<clipPath id="psIcon"><rect x="300" y="210" width="37" height="30"/></clipPath><g clip-path="url(#psIcon)"><image href="logo_psx.svg" x="301.8" y="212" width="136.3" height="27.1"/></g><clipPath id="psWord"><rect x="287.5" y="240" width="69" height="22"/></clipPath><g clip-path="url(#psWord)"><image href="logo_psx.svg" x="262.2" y="240.7" width="89.7" height="17.9"/></g>'+`</g>`+led(116,316,'#34d058')}
+]
+/* sonido: efectos y melodías propias, generadas al vuelo (no son los de las consolas) */
+let au,bus,loud=true,volume=1
+function audio(){if(!au)au=new (window.AudioContext||window.webkitAudioContext)();if(au.state==='suspended'&&!au.startRendering)au.resume();return au}
+function hush(){if(bus){bus.disconnect();bus=null}}
+function newBus(){audio();hush();bus=au.createGain();bus.gain.value=.9*volume;bus.connect(au.destination);return au.currentTime+.02}
+function env(g,t,d,vol){g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+Math.min(.012,d/3));g.gain.exponentialRampToValueAtTime(.0001,t+d)}
+function tone(t,f,d,type,vol,to){const o=au.createOscillator(),g=au.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(to)o.frequency.exponentialRampToValueAtTime(to,t+d);env(g,t,d,vol);o.connect(g);g.connect(bus);o.start(t);o.stop(t+d+.02)}
+function noise(t,d,f,q,vol,to){const n=Math.ceil(au.sampleRate*d),b=au.createBuffer(1,n,au.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=Math.random()*2-1
+ const src=au.createBufferSource(),fl=au.createBiquadFilter(),g=au.createGain();src.buffer=b;fl.type='bandpass';fl.Q.value=q;fl.frequency.setValueAtTime(f,t);if(to)fl.frequency.exponentialRampToValueAtTime(to,t+d);env(g,t,d,vol);src.connect(fl);fl.connect(g);g.connect(bus);src.start(t)}
+const click=(t,v=.6)=>{noise(t,.035,3200,1.4,v);tone(t,1500,.025,'square',v*.15)}
+const clunk=t=>{tone(t,160,.15,'sine',.8,55);noise(t,.08,900,1,.6)}
+const slide=(t,d)=>noise(t,d,700,2.5,.28,1500)
+// [wave, notes, seconds between notes, seconds each, volume]
+const CHIME={'NES':['square',[392,523,659],.07,.13,.13],'Super Nintendo':['triangle',[523,784,1047],.08,.32,.24],'Game Boy':['square',[660,880],.09,.2,.11],'Game Boy Color':['square',[587,740,988],.07,.18,.11],'Game Boy Advance':['triangle',[494,740,988,1480],.06,.28,.18],'Mega Drive':['sawtooth',[220,330,440],.06,.25,.12],'Master System':['square',[330,440,554,660],.055,.11,.11],'Nintendo 64':['sine',[262,330,392,523],.035,.55,.2],'Neo Geo':['sawtooth',[131,196,262],.07,.4,.14],'PlayStation':['sine',[196,294,392,587],.09,.75,.18]}
+function chime(t,n){const [w,list,step,d,v]=CHIME[n];list.forEach((f,i)=>tone(t+i*step,f,d,w,v))}
+function snd(c){if(!loud)return;const t=newBus()
+ if(c.kind==='disc'){click(t+.08);slide(t+.15,.35);click(t+.98,.35);noise(t+.9,.75,300,2,.3,1800);tone(t+.9,70,.8,'sine',.18,220);clunk(t+1.65);click(t+1.8);chime(t+1.86,c.n)}
+ else if(c.kind==='front'){click(t+.05,.35);slide(t+.1,.25);slide(t+.45,.5);clunk(t+1.22);clunk(t+1.62);click(t+1.78);chime(t+1.88,c.n)}
+ else{slide(t+.15,.65);clunk(t+.92);click(t+1.2);chime(t+1.45,c.n)}}
+function art(c){
+ const body=c.clip?`${c.back}<g clip-path="url(#${c.clip})"><g class="media" style="transform:translateY(-52px)">${c.media}</g></g>${c.front}`:c.kind==='top'?`<g class="media" style="transform:translateY(${c.n.startsWith('Game Boy')&&c.n!=='Game Boy Advance'?0:-52}px)">${c.media}</g>${c.front}`:c.kind==='front'?`${c.back}<g class="media" style="opacity:0;transform-box:fill-box;transform-origin:50% 50%">${c.media}</g>${c.front}`:`${c.back}<g clip-path="url(#psWell)"><g class="media">${c.media}</g></g>${c.front}`
+ return `<svg viewBox="0 0 640 430" aria-hidden="true">${c.flat?'':E(320,398,230,16,'#000','opacity=".45"')}${body}</svg>`
+}
+function play(b,c){
+ const q=s=>b.querySelector(s),run=(s,frames,opt)=>{const n=q(s);if(!n)return;n.getAnimations().forEach(a=>a.cancel());n.animate(frames,Object.assign({fill:'both'},opt))}
+ if(c.kind==='top')run('.media',[{transform:'translateY(-190px)',opacity:0},{transform:'translateY(-150px)',opacity:1,offset:.2},{transform:'translateY(-40px)',offset:.62},{transform:'translateY(8px)',offset:.82},{transform:'translateY(0)'}],{duration:1100,easing:'ease-in-out'})
+ if(c.kind==='top')run('.mpow',[{transform:'translateX(0px)'},{transform:'translateX(0px)',offset:.8},{transform:'translateX(-32px)'}],{duration:1500,easing:'ease-in'})
+ if(c.kind==='top')run('.mspow',[{transform:'translateY(0px)'},{transform:'translateY(0px)',offset:.78},{transform:'translateY(5px)',offset:.88},{transform:'translateY(3px)'}],{duration:1500})
+ if(c.kind==='top')run('.spow',[{transform:'translateY(0px)'},{transform:'translateY(0px)',offset:.8},{transform:'translateY(-8px)'}],{duration:1500,easing:'ease-in'})
+ if(c.kind==='front'){const t={duration:2000,easing:'ease-in-out'},sc=v=>`scaleY(${v})`,at=(y,k)=>`translateY(${y}px) scale(${k})`
+  run('.door',[{transform:sc(1)},{transform:sc(.12),offset:.16},{transform:sc(.12),offset:.7},{transform:sc(1),offset:.83},{transform:sc(1)}],t)
+  run('.media',[{transform:at(34,1.35),opacity:0},{transform:at(34,1.35),opacity:0,offset:.12},{transform:at(24,1.26),opacity:1,offset:.22},{transform:at(0,1),opacity:1,offset:.48},{transform:at(0,1),opacity:1,offset:.56},{transform:at(6,1),opacity:1,offset:.64},{transform:at(6,1),opacity:1}],t)
+  run('.bpower',[0,.84,.9,.96,1].map((offset,n)=>({offset,transform:`translateY(${n===2?4:0}px)`})),t)}
+ if(c.kind==='disc'){const t={duration:2000,easing:'linear'},sc=v=>`scaleY(${v})`,down=(from,to)=>[0,from,(from+to)/2,to,1].map((offset,n)=>({offset,transform:`translateY(${n===2?4:0}px)`}))
+  run('.bopen',down(.01,.13),t)
+  run('.bpower',down(.84,.96),t)
+  run('.lid',[{transform:sc(1)},{transform:sc(1),offset:.05},{transform:sc(0),offset:.16},{transform:sc(0),offset:.74},{transform:sc(1),offset:.86},{transform:sc(1)}],t)
+  run('.under',[{transform:sc(0)},{transform:sc(0),offset:.16},{transform:sc(.45),offset:.28},{transform:sc(.45),offset:.64},{transform:sc(0),offset:.74},{transform:sc(0)}],t)
+  run('.media',[{transform:'translateY(-34px)',opacity:0},{transform:'translateY(-34px)',opacity:0,offset:.28},{transform:'translateY(-20px)',opacity:1,offset:.36},{transform:'translateY(0)',opacity:1,offset:.5},{transform:'translateY(0)',opacity:1}],t)
+  run('.spin',[{transform:'rotate(0deg)'},{transform:'rotate(0deg)',offset:.45},{transform:'rotate(900deg)'}],t)}
+ b.querySelectorAll('.snap').forEach(n=>{n.getAnimations().forEach(a=>a.cancel());n.animate([{opacity:0},{opacity:0,offset:.76},{opacity:1,offset:.86},{opacity:1}],{duration:2500,fill:'both'})})
+ b.querySelectorAll('.on').forEach(n=>{n.getAnimations().forEach(a=>a.cancel());n.animate([{opacity:0},{opacity:0,offset:.7},{opacity:1,offset:.76},{opacity:.2,offset:.8},{opacity:1}],{duration:c.kind==='top'?1900:2350,fill:'both'})})
+}
+
+// In the order of CONS: RetroStick's console ids
+const IDS=['nes','snes','gb','gbc','gba','md','sms','n64','neogeo','psx']
+// A game without box art: its name on a plain label
+function plain(title){
+ const t=title.replace(/[&<>"']/g,' ').slice(0,26)
+ return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="#3b2f8f"/><text x="200" y="160" font-family="sans-serif" font-weight="bold" font-size="28" fill="#fff" text-anchor="middle">'+t+'</text></svg>')
+}
+// o: console, title, system, cover and shot (data URLs, or empty), volume (0-1), total (ms until the game opens)
+function launch(o){
+ const c=CONS[IDS.indexOf(o.console)]
+ if(!c)return
+ volume=o.volume;loud=volume>0
+ const cover=o.cover||plain(o.title),shot=o.shot||cover,box=document.getElementById('con')
+ document.getElementById('title').textContent=o.title
+ document.getElementById('system').textContent=o.system
+ box.innerHTML=art(c).split('__COVER__').join(cover).split('__SHOT__').join(shot)
+ play(box,c)
+ try{snd(c)}catch(e){console.warn(e)}
+ document.getElementById('black').animate([{opacity:0},{opacity:1}],{delay:o.total-300,duration:300,fill:'both'})
+}
+</script>
+</body>
+</html>

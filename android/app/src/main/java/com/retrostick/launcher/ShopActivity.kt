@@ -109,7 +109,13 @@ class ShopActivity : Activity() {
     private var stickGame: Game? = null
     /** Opened from the home list on a trailer / screenshot (EXTRA_MEDIA): show it, and close with it. */
     private var mediaDirect = -1
-    private val driveListener: () -> Unit = { renderFicha() }
+    /** This console's games that are in Drive and not on the stick, by loose title: brought from there, not downloaded. */
+    private var driveCopies: Map<String, DriveCollection.Item> = emptyMap()
+    private val driveListener: () -> Unit = {
+        refreshOwned()
+        renderGrid()
+        renderFicha()
+    }
 
     // Pairing (first time): QR + code on screen, the phone leaves the pass in Drive (ShopPairing).
     private val main = Handler(Looper.getMainLooper())
@@ -198,6 +204,7 @@ class ShopActivity : Activity() {
         ShopDownloads.addListener(downloadsListener)
         DriveCollection.addListener(driveListener)
         downloadsListener()
+        DriveCollection.refresh(this)
         if (pairCode != null) main.postDelayed(pollPairing, POLL_MS)
     }
 
@@ -583,9 +590,20 @@ class ShopActivity : Activity() {
     private fun refreshOwned() {
         val files = console.romDir.listFiles()?.filter { it.isFile && !it.name.startsWith(".") }.orEmpty()
         owned = files.map { looseKey(displayTitle(it.nameWithoutExtension)) }.toSet()
+        // One being brought (or just brought) stays listed, so its progress is still shown; the CHD if there are two
+        val passed = driveCopies.filterValues { it.console.id == console.id && DriveCollection.jobFor(it) != null }
+        driveCopies = DriveCollection.items(this, console)
+            .sortedBy { it.name.endsWith(".chd", true) }
+            .associateBy { looseKey(it.title) } + passed
     }
 
     private fun isOwned(g: ShopGame) = g.looseTitle in owned || ShopDownloads.jobFor(g)?.state == ShopDownloads.State.DONE
+
+    /** The Drive copy a catalog game is brought from: none once it is on the stick or being downloaded anyway. */
+    private fun driveCopy(g: ShopGame): DriveCollection.Item? {
+        if (driveItem != null || stickGame != null || jobOf(g) != null) return null
+        return driveCopies[g.looseTitle]?.takeIf { DriveCollection.jobFor(it) != null || !isOwned(g) }
+    }
 
     private fun durationLabel() = listOf("Todas", "Cortos", "Medios", "Largos")[duration]
 
@@ -715,6 +733,7 @@ class ShopActivity : Activity() {
                 job?.state == ShopDownloads.State.RUNNING -> badge(card, "${(job.progress * 100).toInt()} %", Color.WHITE)
                 job?.state == ShopDownloads.State.QUEUED -> badge(card, "En cola", Color.WHITE)
                 job?.state == ShopDownloads.State.ERROR -> badge(card, "Error", Color.parseColor("#F87171"))
+                driveCopy(g) != null -> badge(card, if (historia != null) "Drive" else "En tu Drive", Color.WHITE)
                 else -> card.badge.visibility = View.GONE
             }
             val running = job?.state == ShopDownloads.State.RUNNING
@@ -826,7 +845,7 @@ class ShopActivity : Activity() {
     private fun navState() = listOf(
         consoleIndex, zone, sel, filterIndex, ficha?.file, fichaRow, fichaButton, fichaShot, viewerIndex,
         kbOpen, kbRow, kbCol, query, trailer != null, driveItem?.let { DriveCollection.jobFor(it)?.state },
-        ficha?.let { ShopDownloads.jobFor(it)?.state }, sort, genre,
+        ficha?.let { ShopDownloads.jobFor(it)?.state }, ficha?.let(::driveCopy)?.let { DriveCollection.jobFor(it)?.state }, sort, genre,
     ).joinToString("|")
 
     private fun onKey(code: Int) {
@@ -1173,7 +1192,8 @@ class ShopActivity : Activity() {
         val g = ficha ?: return
         val job = jobOf(g)
         val state = job?.state
-        val item = driveItem
+        val copy = driveCopy(g)
+        val item = driveItem ?: copy
         val passing = item?.let { DriveCollection.jobFor(it) }
         val (first, status) = when {
             stickGame != null -> PLAY to "Está en el stick."
@@ -1182,7 +1202,10 @@ class ShopActivity : Activity() {
                     "${Formatter.formatShortFileSize(this, passing.done)} de ${Formatter.formatShortFileSize(this, passing.total)} · puedes volver al inicio y seguirá"
                 DriveCollection.State.DONE -> OWNED to "Ya está en el stick: aparece en la pestaña ${console.name} del inicio."
                 DriveCollection.State.ERROR -> RETRY to "No se pudo pasar al stick: ${passing.error}"
-                null -> PASS to "Está en tu colección de Drive. Se descarga al stick y queda sincronizado."
+                null -> if (copy == null) PASS to "Está en tu colección de Drive. Se descarga al stick y queda sincronizado."
+                    // On a fan version's button, what that one downloads
+                    else FROM_DRIVE to if (fichaButton > 0 && altFor(g, fichaLabels(FROM_DRIVE).getOrNull(fichaButton)) != null) choiceNote(g)
+                    else "Ya lo tienes en tu Drive: ${copy.name} (${Formatter.formatShortFileSize(this, copy.size)}). Se trae esa versión."
             }
             isOwned(g) -> OWNED to "Ya está en el stick: aparece en la pestaña ${console.name} del inicio."
             state == ShopDownloads.State.RUNNING -> "Descargando ${(job.progress * 100).toInt()} %" to
@@ -1217,7 +1240,7 @@ class ShopActivity : Activity() {
             }
             b.setTextColor(if (focus) getColor(R.color.button_text) else getColor(R.color.text))
             val icon = when (labels[i]) {
-                DOWNLOAD, DOWNLOAD_ORIGINAL, in ALT_LABELS, PASS -> R.drawable.ic_shop_download
+                DOWNLOAD, DOWNLOAD_ORIGINAL, in ALT_LABELS, PASS, FROM_DRIVE -> R.drawable.ic_shop_download
                 PLAY -> R.drawable.ic_shop_play
                 OWNED -> R.drawable.ic_shop_check
                 RETRY -> R.drawable.ic_shop_retry
@@ -1271,6 +1294,8 @@ class ShopActivity : Activity() {
         val item = driveItem
         val s = item?.let { DriveCollection.jobFor(it)?.state }
         return if (item != null && s != DriveCollection.State.RUNNING && s != DriveCollection.State.DONE) listOf(first, DELETE_DRIVE, BACK)
+        // In Drive: that copy instead of the original; the fan versions stay
+        else if (first == FROM_DRIVE) listOf(first) + ficha?.let { g -> g.alternatives.map { altLabel(g, it) } }.orEmpty() + BACK
         // A PlayStation game with fan versions: the original or any of them
         else if (first == DOWNLOAD && !ficha?.alternatives.isNullOrEmpty()) ficha!!.let { g ->
             listOf(if (g.alternatives.any { it.kind != "mej" }) DOWNLOAD_ORIGINAL else DOWNLOAD) + g.alternatives.map { altLabel(g, it) } + BACK
@@ -1333,12 +1358,20 @@ class ShopActivity : Activity() {
 
     private fun download(g: ShopGame) {
         stickGame?.let { game ->
-            DriveSync.launchWithSaves(this, game, Resume.TITLE) { ok -> if (ok) { Sounds.play(Sounds.Sound.LAUNCH); finish() } }
+            DriveSync.launchWithSaves(this, game, Resume.TITLE) { ok ->
+                if (ok) { if (!LaunchAnimation.enabled(this)) Sounds.play(Sounds.Sound.LAUNCH); finish() }
+            }
             return
         }
         driveItem?.let { item ->
             val s = DriveCollection.jobFor(item)?.state
             if (s != DriveCollection.State.RUNNING && s != DriveCollection.State.DONE) DriveCollection.passToStick(this, item)
+            return renderFicha()
+        }
+        // The game of the open ficha (not one of its fan versions) that is in Drive
+        if (g === ficha) driveCopy(g)?.let { copy ->
+            val s = DriveCollection.jobFor(copy)?.state
+            if (s != DriveCollection.State.RUNNING && s != DriveCollection.State.DONE) DriveCollection.passToStick(this, copy)
             return renderFicha()
         }
         val cat = catalog ?: return
@@ -1521,6 +1554,7 @@ class ShopActivity : Activity() {
         const val EXTRA_MEDIA = "media"
         private const val PLAY = "Jugar"
         private const val PASS = "Pasar al stick"
+        private const val FROM_DRIVE = "Traer de Drive"
         private const val POLL_MS = 3000L
         private const val FICHA_BAR_DP = 320
         private const val MAX_SHOTS = 6

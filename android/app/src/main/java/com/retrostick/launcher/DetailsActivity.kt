@@ -507,7 +507,7 @@ class DetailsActivity : Activity() {
         launching = true
         DriveSync.launchWithSaves(this, game, c.resume) { ok ->
             launching = false
-            if (ok) { Sounds.play(Sounds.Sound.LAUNCH); finish() }
+            if (ok) { if (!LaunchAnimation.enabled(this)) Sounds.play(Sounds.Sound.LAUNCH); finish() }
             else { Sounds.play(Sounds.Sound.ERROR); Toast.makeText(this, R.string.retroarch_missing, Toast.LENGTH_SHORT).show() }
         }
     }

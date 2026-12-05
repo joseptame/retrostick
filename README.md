@@ -226,7 +226,8 @@ Lo da el launcher propio (sección 8). Sustituye a Daijishō, que ya no se usa.
 RetroStick puede ser la pantalla de inicio (el stick arranca en él y Home vuelve a él), pero **solo si se elige**: el
 filtro `HOME` está en el alias `HomeAlias` (`HomeApp.kt`), que el primer arranque apaga salvo que RetroStick ya fuera
 el inicio. Así, instalarlo no cambia el launcher de nadie ni hace que Android pregunte «¿qué launcher?» (1.30.1).
-- Se elige en Retro Ajustes → Inicio → «Pantalla de inicio» (enciende el alias y abre la ventana de Android); al
+- Se elige en Retro Ajustes → Inicio → «Pantalla de inicio» (enciende el alias y abre la ventana de Android; si en esa tele es una pantalla vacía,
+  `EmptyStubActivity`, como en el Android 9 de Xiaomi, abre el selector «¿qué launcher?»); al
   apagarlo, o si se sale de esa ventana sin elegir, el alias se apaga y vuelve el launcher de la tele.
 - Al actualizar desde una versión anterior, un Android 9 que tenía RetroStick como inicio puede preguntar una vez qué
   launcher usar (lo que recordaba era `MainActivity`): elegir RetroStick → «Siempre».
@@ -659,6 +660,9 @@ En el inicio: **R2** abre los logros del juego, **▲** desde la estantería sub
   Buu's Fury (USA) en la tienda de Game Boy Advance, desde otra colección (`EXTRAS` en `api/shop.ts`).
 
 ### 8.2l RetroShop
+- Un juego que ya está en tu Drive y no en el stick sale marcado «En tu Drive» y su ficha ofrece **«Traer de Drive»**
+  en lugar de descargar el original (se compara el título; si hay varias copias, el CHD). Las versiones de aficionados
+  siguen disponibles.
 - Retro Ajustes → RetroShop (`ShopActivity`, `Shop.kt`): el catálogo de una colección de archive.org por consola
   (`DEFAULT_COLLECTIONS` en `pwa/src/lib/recents.ts`), servido por la webapp (`api/shop.ts`, con el pase del stick
   `x-stick-token`, que se consigue vinculando el stick con el QR desde la webapp): sin demos, una versión por título
@@ -743,6 +747,21 @@ Al abrir la app y periódicamente (WorkManager, cada 60 min), escribir `/storage
 }
 ```
 La sincronización lo sube a `Retro/Partidas/.stick/` y la PWA lo lee. Permiso: `WRITE_EXTERNAL_STORAGE` (Android 9).
+
+### 8.3b Salvapantallas
+Tras 5 minutos sin tocar el mando en cualquier pantalla del launcher (Retro Ajustes → Salvapantallas: 5, 10, 15, 20,
+30 o desactivado) pasan a pantalla completa las capturas de las fichas de los juegos del stick, los jugados primero,
+con zoom lento, el reloj, el nombre, la consola y la última partida. Cualquier botón vuelve donde estabas. No salta
+durante un juego, con un diálogo o un tráiler abierto, en el asistente de bienvenida, leyendo un manual ni en el
+acceso de RetroAchievements. Si la tele apagaría la pantalla antes, se mantiene encendida hasta que salta; a los 30
+minutos de salvapantallas la deja volver a dormirse. Código: `Screensaver.kt`, `ScreensaverActivity.kt`.
+
+### 8.3c Animación al jugar
+Al pulsar Jugar, sobre la misma pantalla (que queda detrás, difuminada) sale la consola del juego: entra el cartucho o el disco (con la portada del juego),
+se enciende el piloto y suena; en las portátiles la pantalla enseña una captura de la ficha. Dura unos 3 segundos
+(4 en las portátiles), OK, A, B o Atrás la saltan y el volumen es el de Retro Ajustes → Sonidos. Mientras, se traen
+las partidas de Drive. Se desactiva en Retro Ajustes → Animación al jugar. Código: `LaunchAnimation.kt` y
+`assets/launch/launch.html` (los dibujos, en SVG).
 
 ### 8.4 Actualizaciones del launcher
 Cada stick busca versiones nuevas primero en la versión «stick» de GitHub (`launcher.json` + `launcher.apk`) y, si no,

@@ -90,14 +90,29 @@ object DriveSync {
     /**
      * Opens [game] once its saves are as in Drive (at most [WAIT_SAVES_MS]): played and saved on another stick a
      * moment ago, it continues from there even if this stick hadn't synced yet. Offline or without Drive, right away.
+     * Meanwhile the console animation plays ([LaunchAnimation]); the game opens when both are done.
      * [done] gets launchInRetroArch's answer, on the main thread.
      */
     fun launchWithSaves(activity: android.app.Activity, game: Game, resume: Resume, done: (Boolean) -> Unit) {
         val app = activity.applicationContext
         val auth = DriveAuth(app)
+        var savesIn = false
+        var animated = false
+        var animation: android.app.Dialog? = null
+        fun open() {
+            if (!savesIn || !animated || activity.isFinishing || activity.isDestroyed) return
+            val ok = launchInRetroArch(activity, game, resume)
+            done(ok)
+            // The animation stays until the game has covered the screen
+            val shown = animation ?: return
+            if (!ok || activity.isFinishing) shown.dismiss()
+            else main.postDelayed({ runCatching { shown.dismiss() } }, 1_500)
+        }
+        animation = LaunchAnimation.show(activity, game) { animated = true; open() }
         if (!auth.isConfigured || !auth.isConnected || StickStatus.network(app) == null) {
             cancel()
-            done(launchInRetroArch(activity, game, resume))
+            savesIn = true
+            open()
             return
         }
         android.widget.Toast.makeText(activity, "Trayendo tus partidas de Drive…", android.widget.Toast.LENGTH_SHORT).show()
@@ -110,7 +125,8 @@ object DriveSync {
             runCatching { job.get(WAIT_SAVES_MS, TimeUnit.MILLISECONDS) }
             main.post {
                 cancel()
-                if (!activity.isFinishing && !activity.isDestroyed) done(launchInRetroArch(activity, game, resume))
+                savesIn = true
+                open()
             }
         }.start()
     }
