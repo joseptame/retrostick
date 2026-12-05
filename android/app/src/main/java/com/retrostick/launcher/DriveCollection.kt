@@ -53,6 +53,24 @@ object DriveCollection {
 
     fun find(context: Context, console: Console, name: String) = items(context, console).firstOrNull { it.name == name }
 
+    /**
+     * What passing [item] to the stick will take: a .m3u or .cue is tiny, the discs and tracks named after it
+     * are what fills the stick. Files already there whole don't count.
+     */
+    fun bytesToBring(context: Context, item: Item): Long {
+        if (listing.isEmpty()) listing = loadCache(context)
+        val files = listing[item.console.id].orEmpty()
+        val sheet = item.name.substringAfterLast('.').lowercase() in setOf("m3u", "cue")
+        val parts = if (!sheet) emptyList() else files.keys.filter {
+            val stem = it.substringBeforeLast('.')
+            stem == item.baseName || stem.startsWith("${item.baseName} (")
+        }
+        return (parts + item.name).distinct().sumOf { name ->
+            val size = files[name] ?: if (name == item.name) item.size else 0L
+            if (File(item.console.romDir, name).length() == size) 0L else size
+        }
+    }
+
     /** Re-reads the collection folders in Drive (at most once a minute unless [force]). */
     fun refresh(context: Context, force: Boolean = false) {
         val app = context.applicationContext

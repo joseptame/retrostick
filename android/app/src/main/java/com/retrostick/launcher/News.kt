@@ -13,6 +13,16 @@ object News {
 
     /** Newest first. */
     val RELEASES = listOf(
+        Release(104, "1.32.0", listOf(
+            Item(R.drawable.ic_news, "Tu consola, al jugar",
+                "Al pulsar Jugar sale la consola del juego y le entra el cartucho o el disco, con su sonido. Se salta con OK y se quita en Retro Ajustes → Animación al jugar."),
+            Item(R.drawable.ic_star, "Salvapantallas",
+                "Tras un rato sin tocar el mando pasan capturas de tus juegos con la hora. En Retro Ajustes → Salvapantallas eliges los minutos o lo desactivas."),
+            Item(R.drawable.ic_cloud_down, "Si ya lo tienes, viene de tu Drive",
+                "En RetroShop, un juego que está en tu Drive sale marcado «En tu Drive» y se trae esa copia en lugar de descargarlo otra vez."),
+            Item(R.drawable.ic_settings, "Arreglos",
+                "Pulsar Inicio durante un juego ya no cierra RetroStick por detrás, y el interruptor de pantalla de inicio de Retro Ajustes → Inicio funciona bien."),
+        )),
         Release(103, "1.31.0", listOf(
             Item(R.drawable.ic_time, "Cuánto dura cada juego",
                 "En RetroShop, un filtro «Duración» (cortos, medios y largos) y en la ficha cuánto se tarda: historia, con extras y al 100 %, según los jugadores de HowLongToBeat. En Detalles, cuánto llevas de la historia."),

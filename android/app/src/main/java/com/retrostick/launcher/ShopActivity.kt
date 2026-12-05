@@ -1205,7 +1205,7 @@ class ShopActivity : Activity() {
                 null -> if (copy == null) PASS to "Está en tu colección de Drive. Se descarga al stick y queda sincronizado."
                     // On a fan version's button, what that one downloads
                     else FROM_DRIVE to if (fichaButton > 0 && altFor(g, fichaLabels(FROM_DRIVE).getOrNull(fichaButton)) != null) choiceNote(g)
-                    else "Ya lo tienes en tu Drive: ${copy.name} (${Formatter.formatShortFileSize(this, copy.size)}). Se trae esa versión."
+                    else "Ya lo tienes en tu Drive: ${copy.name} (${Formatter.formatShortFileSize(this, DriveCollection.bytesToBring(this, copy))}). Se trae esa versión."
             }
             isOwned(g) -> OWNED to "Ya está en el stick: aparece en la pestaña ${console.name} del inicio."
             state == ShopDownloads.State.RUNNING -> "Descargando ${(job.progress * 100).toInt()} %" to
@@ -1363,17 +1363,9 @@ class ShopActivity : Activity() {
             }
             return
         }
-        driveItem?.let { item ->
-            val s = DriveCollection.jobFor(item)?.state
-            if (s != DriveCollection.State.RUNNING && s != DriveCollection.State.DONE) DriveCollection.passToStick(this, item)
-            return renderFicha()
-        }
+        driveItem?.let { return bring(g, it) }
         // The game of the open ficha (not one of its fan versions) that is in Drive
-        if (g === ficha) driveCopy(g)?.let { copy ->
-            val s = DriveCollection.jobFor(copy)?.state
-            if (s != DriveCollection.State.RUNNING && s != DriveCollection.State.DONE) DriveCollection.passToStick(this, copy)
-            return renderFicha()
-        }
+        if (g === ficha) driveCopy(g)?.let { return bring(g, it) }
         val cat = catalog ?: return
         val state = ShopDownloads.jobFor(g)?.state
         if (isOwned(g) || state == ShopDownloads.State.RUNNING || state == ShopDownloads.State.QUEUED) return
@@ -1382,6 +1374,18 @@ class ShopActivity : Activity() {
         val free = StickStatus.freeBytes()
         if (need + SPACE_MARGIN > free) return askForSpace(g, need, free)
         ShopDownloads.enqueue(this, cat, g)
+    }
+
+    /** [g] from the user's Drive: its copy [item] is passed to the stick, once there is room for it. */
+    private fun bring(g: ShopGame, item: DriveCollection.Item) {
+        val s = DriveCollection.jobFor(item)?.state
+        if (s != DriveCollection.State.RUNNING && s != DriveCollection.State.DONE) {
+            val need = DriveCollection.bytesToBring(this, item)
+            val free = StickStatus.freeBytes()
+            if (need + SPACE_MARGIN > free) return askForSpace(g, need, free)
+            DriveCollection.passToStick(this, item)
+        }
+        renderFicha()
     }
 
     /**
